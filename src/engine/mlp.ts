@@ -6,6 +6,7 @@ export type NetworkSnapshot = {
   preActivations: number[][];
   weights: number[][][];
   biases: number[][];
+  weightGradients: number[][][];
   loss: number;
   accuracy: number;
   epoch: number;
@@ -24,13 +25,26 @@ export class MLP {
   readonly sizes = [...NETWORK_SIZES];
   weights: number[][][] = [];
   biases: number[][] = [];
+  weightGradients: number[][][] = [];
   epoch = 0;
   loss = 0.693;
   accuracy = 0;
-  activations: number[][] = NETWORK_SIZES.map((size, index) => index === 0 ? Array(size).fill(0) : index === NETWORK_SIZES.length - 1 ? [0.5] : Array(size).fill(0));
-  preActivations: number[][] = NETWORK_SIZES.map((size, index) => index === 0 ? [] : index === NETWORK_SIZES.length - 1 ? [0] : Array(size).fill(0));
-  private snapshotListeners = new Set<(snapshot: NetworkSnapshot) => void>();
+  activations: number[][] = NETWORK_SIZES.map((size, index) =>
+    index === 0 ? Array(size).fill(0) : index === NETWORK_SIZES.length - 1 ? [0.5] : Array(size).fill(0),
+  );
+  preActivations: number[][] = NETWORK_SIZES.map((size, index) =>
+    index === 0 ? [] : index === NETWORK_SIZES.length - 1 ? [0] : Array(size).fill(0),
+  );
+
   private random: () => number;
+  private firstWeightMoment: number[][][] = [];
+  private secondWeightMoment: number[][][] = [];
+  private firstBiasMoment: number[][] = [];
+  private secondBiasMoment: number[][] = [];
+  private optimizerStep = 0;
+  private readonly beta1 = 0.9;
+  private readonly beta2 = 0.999;
+  private readonly epsilon = 1e-8;
 
   constructor(seed?: number) {
     if (seed !== undefined) {
@@ -48,7 +62,8 @@ export class MLP {
   }
 
   private initializeParameters() {
-    // Xavier uniform keeps the wider, deeper network away from saturated hidden units.
+    // Xavier uniform is suitable for tanh hidden layers and keeps the initial
+    // activations away from saturation.
     this.weights = this.sizes.slice(1).map((size, layer) => {
       const fanIn = this.sizes[layer];
       const limit = Math.sqrt(6 / (fanIn + size));
@@ -57,12 +72,16 @@ export class MLP {
       );
     });
     this.biases = this.sizes.slice(1).map((size) => Array.from({ length: size }, () => 0));
+    this.weightGradients = this.weights.map((layer) => layer.map((row) => row.map(() => 0)));
+    this.resetOptimizer();
   }
 
-  subscribe(listener: (snapshot: NetworkSnapshot) => void) {
-    this.snapshotListeners.add(listener);
-    listener(this.snapshot());
-    return () => this.snapshotListeners.delete(listener);
+  private resetOptimizer() {
+    this.optimizerStep = 0;
+    this.firstWeightMoment = this.weights.map((layer) => layer.map((row) => row.map(() => 0)));
+    this.secondWeightMoment = this.weights.map((layer) => layer.map((row) => row.map(() => 0)));
+    this.firstBiasMoment = this.biases.map((layer) => layer.map(() => 0));
+    this.secondBiasMoment = this.biases.map((layer) => layer.map(() => 0));
   }
 
   snapshot(): NetworkSnapshot {
@@ -71,6 +90,7 @@ export class MLP {
       preActivations: this.preActivations.map((layer) => [...layer]),
       weights: this.weights.map((layer) => layer.map((row) => [...row])),
       biases: this.biases.map((layer) => [...layer]),
+      weightGradients: this.weightGradients.map((layer) => layer.map((row) => [...row])),
       loss: this.loss,
       accuracy: this.accuracy,
       epoch: this.epoch,
@@ -81,8 +101,9 @@ export class MLP {
     let totalLoss = 0;
     let correct = 0;
     for (const sample of XOR_SAMPLES) {
-      const output = this.predict(sample.input);
-      totalLoss += -(sample.target * Math.log(output + 1e-8) + (1 - sample.target) * Math.log(1 - output + 1e-8));
+      const output = this.forward(sample.input).at(-1)![0];
+      const bounded = Math.max(1e-8, Math.min(1 - 1e-8, output));
+      totalLoss += -(sample.target * Math.log(bounded) + (1 - sample.target) * Math.log(1 - bounded));
       if ((output >= 0.5 ? 1 : 0) === sample.target) correct += 1;
     }
     this.loss = totalLoss / XOR_SAMPLES.length;
@@ -90,20 +111,20 @@ export class MLP {
   }
 
   private publish() {
-    const current = this.snapshot();
-    this.snapshotListeners.forEach((listener) => listener(current));
+    // Kept as an extension point for model observers. The worker owns the
+    // actual UI publication cadence to avoid flooding the main thread.
   }
 
   forward(input: number[]): number[][] {
     const layers: number[][] = [[...input]];
     const preActivations: number[][] = [[]];
-    for (let l = 0; l < this.weights.length; l += 1) {
-      const previous = layers[l];
-      const zValues = this.weights[l].map((neuronWeights, j) =>
-        neuronWeights.reduce((sum, weight, i) => sum + weight * previous[i], this.biases[l][j]),
+    for (let layer = 0; layer < this.weights.length; layer += 1) {
+      const previous = layers[layer];
+      const zValues = this.weights[layer].map((neuronWeights, neuron) =>
+        neuronWeights.reduce((sum, weight, index) => sum + weight * previous[index], this.biases[layer][neuron]),
       );
       preActivations.push(zValues);
-      const isOutputLayer = l === this.weights.length - 1;
+      const isOutputLayer = layer === this.weights.length - 1;
       layers.push(zValues.map((value) => isOutputLayer ? sigmoid(value) : Math.tanh(value)));
     }
     this.preActivations = preActivations;
@@ -119,47 +140,77 @@ export class MLP {
     return this.forward(input).at(-1)![0];
   }
 
-  trainEpoch(learningRate = 0.8): NetworkSnapshot {
-    let totalLoss = 0;
-    let correct = 0;
-    const samples = [...XOR_SAMPLES];
-    for (let i = samples.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(this.random() * (i + 1));
-      [samples[i], samples[j]] = [samples[j], samples[i]];
-    }
+  trainEpoch(learningRate = 0.01): NetworkSnapshot {
+    const gradientWeights = this.weights.map((layer) => layer.map((row) => row.map(() => 0)));
+    const gradientBiases = this.biases.map((layer) => layer.map(() => 0));
 
-    for (const sample of samples) {
+    // Full-batch gradients: every epoch uses the same current parameter set
+    // for all four XOR examples. This avoids order-dependent metric drift.
+    for (const sample of XOR_SAMPLES) {
       const activations = this.forward(sample.input);
-      const output = activations.at(-1)![0];
-      const error = output - sample.target;
-      totalLoss += -(sample.target * Math.log(output + 1e-8) + (1 - sample.target) * Math.log(1 - output + 1e-8));
-      if ((output >= 0.5 ? 1 : 0) === sample.target) correct += 1;
-
+      const output = activations[activations.length - 1][0];
       const deltas: number[][] = this.weights.map((layer) => Array(layer.length).fill(0));
-      const last = deltas.length - 1;
-      deltas[last][0] = error;
-      for (let l = last - 1; l >= 0; l -= 1) {
-        for (let j = 0; j < deltas[l].length; j += 1) {
+      const lastLayer = deltas.length - 1;
+
+      // Binary cross-entropy with sigmoid output simplifies dL/dz to (a - y).
+      deltas[lastLayer][0] = output - sample.target;
+
+      for (let layer = lastLayer - 1; layer >= 0; layer -= 1) {
+        for (let neuron = 0; neuron < deltas[layer].length; neuron += 1) {
           let propagated = 0;
-          for (let k = 0; k < deltas[l + 1].length; k += 1) propagated += this.weights[l + 1][k][j] * deltas[l + 1][k];
-          const a = activations[l + 1][j];
-          deltas[l][j] = propagated * (1 - a * a);
+          for (let nextNeuron = 0; nextNeuron < deltas[layer + 1].length; nextNeuron += 1) {
+            propagated += this.weights[layer + 1][nextNeuron][neuron] * deltas[layer + 1][nextNeuron];
+          }
+          const activation = activations[layer + 1][neuron];
+          deltas[layer][neuron] = propagated * (1 - activation * activation);
         }
       }
 
-      for (let l = 0; l < this.weights.length; l += 1) {
-        for (let j = 0; j < this.weights[l].length; j += 1) {
-          this.biases[l][j] -= learningRate * deltas[l][j];
-          for (let i = 0; i < this.weights[l][j].length; i += 1) {
-            this.weights[l][j][i] -= learningRate * deltas[l][j] * activations[l][i];
+      for (let layer = 0; layer < this.weights.length; layer += 1) {
+        for (let neuron = 0; neuron < this.weights[layer].length; neuron += 1) {
+          gradientBiases[layer][neuron] += deltas[layer][neuron] / XOR_SAMPLES.length;
+          for (let source = 0; source < this.weights[layer][neuron].length; source += 1) {
+            gradientWeights[layer][neuron][source] +=
+              (deltas[layer][neuron] * activations[layer][source]) / XOR_SAMPLES.length;
           }
         }
       }
     }
 
+    // Adam optimizer with bias correction. Gradients remain in the snapshot
+    // so the renderer can show where backpropagation is active.
+    this.optimizerStep += 1;
+    const rate = Math.max(0.0001, Math.min(0.1, learningRate));
+    const correction1 = 1 - Math.pow(this.beta1, this.optimizerStep);
+    const correction2 = 1 - Math.pow(this.beta2, this.optimizerStep);
+
+    for (let layer = 0; layer < this.weights.length; layer += 1) {
+      for (let neuron = 0; neuron < this.weights[layer].length; neuron += 1) {
+        const biasGradient = gradientBiases[layer][neuron];
+        this.firstBiasMoment[layer][neuron] =
+          this.beta1 * this.firstBiasMoment[layer][neuron] + (1 - this.beta1) * biasGradient;
+        this.secondBiasMoment[layer][neuron] =
+          this.beta2 * this.secondBiasMoment[layer][neuron] + (1 - this.beta2) * biasGradient * biasGradient;
+        const biasM = this.firstBiasMoment[layer][neuron] / correction1;
+        const biasV = this.secondBiasMoment[layer][neuron] / correction2;
+        this.biases[layer][neuron] -= rate * biasM / (Math.sqrt(biasV) + this.epsilon);
+
+        for (let source = 0; source < this.weights[layer][neuron].length; source += 1) {
+          const gradient = gradientWeights[layer][neuron][source];
+          this.weightGradients[layer][neuron][source] = gradient;
+          this.firstWeightMoment[layer][neuron][source] =
+            this.beta1 * this.firstWeightMoment[layer][neuron][source] + (1 - this.beta1) * gradient;
+          this.secondWeightMoment[layer][neuron][source] =
+            this.beta2 * this.secondWeightMoment[layer][neuron][source] + (1 - this.beta2) * gradient * gradient;
+          const m = this.firstWeightMoment[layer][neuron][source] / correction1;
+          const v = this.secondWeightMoment[layer][neuron][source] / correction2;
+          this.weights[layer][neuron][source] -= rate * m / (Math.sqrt(v) + this.epsilon);
+        }
+      }
+    }
+
     this.epoch += 1;
-    this.loss = totalLoss / samples.length;
-    this.accuracy = correct / samples.length;
+    this.measureMetrics();
     this.activations = this.forward([0, 1]);
     this.publish();
     return this.snapshot();
