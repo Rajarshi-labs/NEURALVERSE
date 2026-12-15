@@ -89,6 +89,7 @@ scope.onmessage = (event: MessageEvent<Command>) => {
   if (command.type === 'reset') {
     stopTraining();
     model = new MLP(2026);
+    currentInput = [0, 1];
     model.evaluate(currentInput);
     publish(true);
     postStatus();
