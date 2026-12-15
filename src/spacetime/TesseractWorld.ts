@@ -52,6 +52,29 @@ export function makeCubeEdges(): Edge[] {
   return edges;
 }
 
+function makeCubeFaces(): number[][] {
+  const faces: number[][] = [];
+  for (let fixedAxis = 0; fixedAxis < 3; fixedAxis += 1) {
+    const otherAxes = [0, 1, 2].filter((axis) => axis !== fixedAxis);
+    for (let fixedValue = 0; fixedValue < 2; fixedValue += 1) {
+      const vertexIndex = (a: number, b: number) => {
+        const bits = [0, 0, 0];
+        bits[fixedAxis] = fixedValue;
+        bits[otherAxes[0]] = a;
+        bits[otherAxes[1]] = b;
+        return bits[0] + (bits[1] << 1) + (bits[2] << 2);
+      };
+      faces.push([
+        vertexIndex(0, 0),
+        vertexIndex(1, 0),
+        vertexIndex(1, 1),
+        vertexIndex(0, 1),
+      ]);
+    }
+  }
+  return faces;
+}
+
 function rotatePlane(point: number[], a: number, b: number, angle: number): number[] {
   const output = [...point];
   const cosine = Math.cos(angle);
@@ -114,6 +137,7 @@ export class TesseractWorld {
   private readonly hypercubeEdges = makeHypercubeEdges();
   private readonly cubeVertices = Array.from({ length: 8 }, (_, index) => index);
   private readonly cubeEdges = makeCubeEdges();
+  private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
   private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 7, 1, false);
   private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.055, 1);
@@ -130,6 +154,12 @@ export class TesseractWorld {
   private readonly temporalEdges: THREE.InstancedMesh;
   private readonly centralVertices: THREE.InstancedMesh;
   private readonly temporalVertices: THREE.InstancedMesh;
+  private readonly temporalLinks: THREE.InstancedMesh;
+  private readonly panelGeometry: THREE.BufferGeometry;
+  private readonly panelMaterial: THREE.MeshBasicMaterial;
+  private readonly panelMesh: THREE.Mesh;
+  private readonly panelPositions: Float32Array;
+  private readonly panelColors: Float32Array;
   private readonly starfield: THREE.Points;
   private readonly sliceCount = 19;
   private readonly temporalDepth = 6.2;
@@ -214,6 +244,43 @@ export class TesseractWorld {
     }
     this.scene.add(this.temporalVertices);
 
+    // Low-opacity cell membranes give each time slice a real spatial volume.
+    const panelVertexCount = this.sliceCount * this.cubeFaces.length * 6;
+    this.panelPositions = new Float32Array(panelVertexCount * 3);
+    this.panelColors = new Float32Array(panelVertexCount * 3);
+    this.panelGeometry = new THREE.BufferGeometry();
+    this.panelGeometry.setAttribute('position', new THREE.BufferAttribute(this.panelPositions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.panelGeometry.setAttribute('color', new THREE.BufferAttribute(this.panelColors, 3).setUsage(THREE.DynamicDrawUsage));
+    this.panelMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.panelMesh = new THREE.Mesh(this.panelGeometry, this.panelMaterial);
+    this.panelMesh.frustumCulled = false;
+    this.scene.add(this.panelMesh);
+
+    // Fibres join matching spatial vertices across neighbouring W-slices,
+    // making the sequence read as one continuous 4D worldline corridor.
+    const linkCount = (this.sliceCount - 1) * 8;
+    const linkGeometry = new THREE.CylinderGeometry(0.0065, 0.0065, 1, 5, 1, false);
+    const linkMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    this.temporalLinks = new THREE.InstancedMesh(linkGeometry, linkMaterial, linkCount);
+    this.temporalLinks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let slice = 0; slice < this.sliceCount - 1; slice += 1) {
+      for (let vertex = 0; vertex < 8; vertex += 1) {
+        const warmth = slice / Math.max(1, this.sliceCount - 2);
+        this.color.copy(this.warm).lerp(this.cold, warmth);
+        this.temporalLinks.setColorAt(slice * 8 + vertex, this.color);
+      }
+    }
+    if (this.temporalLinks.instanceColor) this.temporalLinks.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.temporalLinks);
+
     const starCount = 3200;
     const starPositions = new Float32Array(starCount * 3);
     let seed = 9091;
@@ -272,6 +339,10 @@ export class TesseractWorld {
       this.centralVertices.setMatrixAt(index, this.dummy.matrix);
     });
 
+    const projectedSlices: THREE.Vector3[][] = new Array(this.sliceCount);
+    const panelPositionAttribute = this.panelGeometry.getAttribute('position') as THREE.BufferAttribute;
+    const panelColorAttribute = this.panelGeometry.getAttribute('color') as THREE.BufferAttribute;
+
     for (let slice = 0; slice < this.sliceCount; slice += 1) {
       const w = this.sliceValue[slice];
       const baseVertices = this.sliceBaseVertices[slice];
@@ -283,6 +354,21 @@ export class TesseractWorld {
         const point = project4D(rotated, 2.05);
         point.z += zOffset;
         return point;
+      });
+      projectedSlices[slice] = projected;
+
+      // Triangulated translucent cube faces; the selected W slice brightens.
+      this.cubeFaces.forEach((face, faceIndex) => {
+        const triangleOrder = [face[0], face[1], face[2], face[0], face[2], face[3]];
+        for (let corner = 0; corner < 6; corner += 1) {
+          const vertex = projected[triangleOrder[corner]];
+          const panelVertex = slice * this.cubeFaces.length * 6 + faceIndex * 6 + corner;
+          panelPositionAttribute.setXYZ(panelVertex, vertex.x, vertex.y, vertex.z);
+          this.color.copy(this.dark).lerp(this.cold, 0.14 + emphasis * 0.28);
+          this.color.lerp(this.warm, (w + 1) * 0.045 + emphasis * 0.08);
+          this.color.multiplyScalar(0.18 + emphasis * 0.42);
+          panelColorAttribute.setXYZ(panelVertex, this.color.r, this.color.g, this.color.b);
+        }
       });
 
       this.cubeEdges.forEach(([a, b], edgeIndex) => {
@@ -309,6 +395,22 @@ export class TesseractWorld {
         this.temporalVertices.setColorAt(instance, this.color);
       });
     }
+
+    // Join corresponding cube vertices from one W-slice to the next.
+    for (let slice = 0; slice < this.sliceCount - 1; slice += 1) {
+      for (let vertex = 0; vertex < 8; vertex += 1) {
+        const instance = slice * 8 + vertex;
+        setCylinderBetween(this.dummy, projectedSlices[slice][vertex], projectedSlices[slice + 1][vertex], 1);
+        this.dummy.scale.multiplyScalar(0.74 + gradient * 0.18);
+        this.dummy.updateMatrix();
+        this.temporalLinks.setMatrixAt(instance, this.dummy.matrix);
+      }
+    }
+
+    panelPositionAttribute.needsUpdate = true;
+    panelColorAttribute.needsUpdate = true;
+    this.temporalLinks.instanceMatrix.needsUpdate = true;
+    if (this.temporalLinks.instanceColor) this.temporalLinks.instanceColor.needsUpdate = true;
 
     this.centralEdges.instanceMatrix.needsUpdate = true;
     if (this.centralEdges.instanceColor) this.centralEdges.instanceColor.needsUpdate = true;
@@ -338,6 +440,9 @@ export class TesseractWorld {
     this.centralVertices.dispose();
     this.temporalEdges.dispose();
     this.temporalVertices.dispose();
+    this.temporalLinks.dispose();
+    this.panelGeometry.dispose();
+    this.panelMaterial.dispose();
     this.starfield.geometry.dispose();
     (this.starfield.material as THREE.Material).dispose();
   }
