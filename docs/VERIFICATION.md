@@ -2,17 +2,17 @@
 
 ## Verified in GitHub Actions
 
-The current draft PR head `8e2a738c24d45955028c62c059e89dabae855003` passed the repository CI workflow:
+The current draft PR head `0862a8728d094d336ac6e1e67c0c1bc8b062e825` passed the repository CI workflow:
 - Dependency installation.
 - Strict TypeScript checking.
 - Unit tests, including tesseract topology, norm-preserving 4D rotations and finite projection.
 - Production Vite build.
 
-Run: [GitHub Actions 49557817791](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49557817791)
+Run: [GitHub Actions 49558822644](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49558822644)
 
 ## What the tests do not verify
 
-- The CI pipeline does not run the fragment shader on a physical WebGL 2 GPU. Runtime GLSL compilation and image output are not established by TypeScript or Vite build success.
+- CI does not run the fragment shader on a physical WebGL 2 GPU. Runtime GLSL compilation and image output are not established by TypeScript or Vite build success.
 - No browser screenshot or manual visual review of this branch has been captured yet.
 - No measured FPS, frame-time, VRAM, thermal or long-session results are available for the RTX 3050 laptop.
 - The black-hole shader is a Schwarzschild-inspired approximation, not a full Kerr metric solver or a reproduction of Interstellar's DNGR renderer.
@@ -29,8 +29,8 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Review the black-hole shader for valid compilation and visible lensing. Drag to orbit, scroll toward the horizon, press E to enter the tesseract, manipulate the W-slice, fly through with WASD/mouse, and verify Backspace returns to the black-hole field. Start and pause model training; confirm its epoch stops after pause acknowledgement.
+Review the black-hole shader for valid compilation and visible lensing. The opening approach lasts about eight seconds and can be interrupted with drag or scroll. Double-click resets the observer. Scroll toward the horizon and press E to enter the tesseract, manipulate the W-slice, fly through with WASD/mouse, and verify Backspace returns to the black-hole field. Start and pause model training; confirm its epoch stops after pause acknowledgement.
 
 ## Release gate
 
-Do not merge into `main` or describe the branch as production-ready until the runtime shader and interactive scene have been inspected on the RTX 3050 laptop and the performance/thermal behaviour has been measured.
+Do not merge into `main` or describe the branch as production-ready until runtime shader compilation and the interactive scene have been inspected on the RTX 3050 laptop and performance/thermal behaviour has been measured.

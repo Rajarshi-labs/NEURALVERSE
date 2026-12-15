@@ -2,7 +2,7 @@
 
 ## Current branch renderer
 
-The black-hole environment uses Three.js `WebGLRenderer` with a GLSL 3.0 full-screen fragment shader. Each fragment constructs an observer ray, numerically advances it through a Schwarzschild-inspired central-force approximation, and shades an accretion-disk crossing, capture region or lensed sky direction.
+The black-hole environment uses Three.js `WebGLRenderer` with a GLSL 3.0 full-screen fragment shader. Each fragment constructs an observer ray and estimates its impact parameter. Rays outside the strong-lensing region take a direct procedural-sky path; other rays are numerically advanced through a Schwarzschild-inspired central-force approximation and shade an accretion-disk crossing, capture region or lensed sky direction. An interruptible camera approach and a short fade-to-black scene transition provide the guided journey.
 
 The shader currently includes:
 - RK4-style path integration with a fixed step length and bounded iteration count.

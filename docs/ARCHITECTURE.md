@@ -19,7 +19,7 @@ Mode B remains independent and is not coupled to either spacetime environment.
 
 ## Black-hole ray path
 
-The camera origin and ray direction are derived from the observer yaw, pitch and distance. The fragment shader numerically advances each ray through a Schwarzschild-inspired central-force approximation, detects capture near the horizon, tests for an accretion-disk plane crossing, and shades the first visible result.
+The camera begins with a short, interruptible approach sequence. The camera origin and ray direction are derived from the observer yaw, pitch and distance. Pointer drag or scroll takes control immediately. The fragment shader first estimates the ray impact parameter. Rays outside the strong-lensing region return the procedural sky directly; the remaining rays are numerically advanced through a Schwarzschild-inspired central-force approximation, detect capture near the horizon, test for an accretion-disk plane crossing, and shade the first visible result. A brief full-screen fade masks the scene switch between the black-hole field and the tesseract corridor.
 
 The renderer provides an educational visual approximation. It does not implement a full general-relativistic Kerr geodesic solver, spin parameter, polarisation transport, full radiative transfer or the DNGR renderer used for the film.
 

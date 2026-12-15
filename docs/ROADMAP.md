@@ -6,14 +6,15 @@
 - [x] Full-screen WebGL 2 scene controller and phase switching.
 - [x] GLSL 3.0 Schwarzschild-inspired ray-integration shader.
 - [x] Procedural accretion-disk shading, starfield and photon-sphere glow approximation.
-- [x] Observer orbit and approach/retreat controls.
+- [x] Interruptible cinematic observer approach, orbit and approach/retreat controls.
 - [x] Four-dimensional hypercube topology (16 vertices, 32 edges).
 - [x] Six 4D plane rotations and perspective projection.
 - [x] Nineteen W-coordinate slices, translucent cube faces and inter-slice worldline fibres.
-- [x] Interactive W-slice emphasis control and free-flight camera.
+- [x] Interactive W-slice emphasis control, free-flight camera and fade-to-black phase transition.
 - [x] Existing XOR worker connected through measured activation, gradient and loss values.
 - [x] 4D topology and rotation unit tests.
 - [x] TypeScript, unit tests and production build pass in GitHub Actions.
+- [x] Strong-lensing impact-parameter early-out for rays outside the integration region.
 - [ ] Runtime GLSL compilation and visual inspection in Chrome/Edge.
 - [ ] Performance and thermal profiling on RTX 3050.
 - [ ] WebGL context-loss/restoration tests.

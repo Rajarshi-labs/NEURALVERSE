@@ -13,8 +13,8 @@ This is a live renderer, not a pre-rendered film. The GPU runs a custom fragment
 - A full-screen GLSL 3.0 fragment shader traces light rays through an approximate static, spherically symmetric gravitational field.
 - The ray path is integrated in the shader with an RK4-style update.
 - The field renders a dark capture region, an approximate photon-sphere glow, a procedural accretion disk, Doppler-like brightness variation and a procedurally generated starfield.
-- Drag to orbit the observer and use the scroll wheel to approach or move away.
-- At close range, use the on-screen control or press **E** to enter the next environment.
+- A short automatic approach sequence introduces the black hole; drag or scroll at any time to take control.
+- Double-click to reset the observer view. At close range, use the on-screen control or press **E** to enter the next environment.
 
 **Scientific scope:** this is a Schwarzschild-inspired real-time visual approximation. It is not the Interstellar DNGR renderer, does not solve the full Kerr metric for a spinning black hole, and is not a validated astrophysics simulator.
 
@@ -25,7 +25,7 @@ This is a live renderer, not a pre-rendered film. The GPU runs a custom fragment
 - A perspective projection maps the rotated 4D coordinates into the 3D scene.
 - Nineteen W-coordinate slices are arranged as a corridor, with translucent cell faces and fibres joining corresponding vertices between neighbouring slices.
 - Move the W-coordinate slider to emphasise a different cross-section.
-- Use **W A S D**, mouse-look and the scroll wheel to navigate the corridor. Press **Backspace** to return to the black-hole field.
+- Use **W A S D**, mouse-look and the scroll wheel to navigate the corridor. Press **Backspace** to return to the black-hole field. Scene changes use a brief fade to black.
 
 The tesseract is a mathematically defined four-dimensional object represented through three-dimensional projections and cross-sections. A conventional display cannot show a fourth spatial dimension directly.
 
@@ -39,7 +39,7 @@ This small model is an interactive learning signal source; it is not a general-p
 
 - Node.js **22.12+** and npm.
 - A browser with a working WebGL 2 context and current GPU drivers.
-- The black-hole fragment shader is computationally heavier than the former network diagram. Internal render resolution is capped in this branch; frame rate still depends on the browser, GPU, driver and screen size.
+- The black-hole fragment shader is computationally heavier than the former network diagram. It skips numerical integration for rays outside the strong-lensing region and caps internal render resolution; frame rate still depends on the browser, GPU, driver and screen size.
 
 ## Run this branch locally
 
@@ -65,7 +65,8 @@ git checkout main
 | Environment | Control | Action |
 |---|---|---|
 | Black hole | Drag | Change observer direction |
-| Black hole | Scroll | Approach / retreat |
+| Black hole | Scroll | Approach / retreat (interrupts the intro) |
+| Black hole | Double-click | Reset observer view |
 | Black hole | Double-click | Reset observer view |
 | Black hole | E | Enter the tesseract |
 | Tesseract | W A S D + mouse drag | Fly and look |
