@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { MLP, XOR_SAMPLES } from './mlp';
 
 describe('MLP', () => {
-  it('has the expected 2-8-8-1 topology', () => {
+  it('has the expected 2-32-32-32-1 topology', () => {
     const model = new MLP(42);
-    expect(model.sizes).toEqual([2, 8, 8, 1]);
-    expect(model.forward([0, 1])).toHaveLength(4);
+    expect(model.sizes).toEqual([2, 32, 32, 32, 1]);
+    expect(model.forward([0, 1])).toHaveLength(5);
   });
 
   it('returns bounded probabilities for every XOR sample', () => {
