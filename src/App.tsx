@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowRight, AudioWaveform, Expand, Github, Layers3, Orbit, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, AudioWaveform, Expand, Github, Layers3, ShieldCheck, Sparkles, X } from 'lucide-react';
 import NeuralBackdrop from './components/NeuralBackdrop';
 import ModeA from './mode-a/ModeA';
 
