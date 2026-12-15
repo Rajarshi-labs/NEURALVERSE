@@ -138,7 +138,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.16;
     renderer.setClearColor(0x01040a, 1);
     renderer.domElement.className = 'spacetime-canvas';
     renderer.domElement.style.width = '100%';
@@ -148,9 +148,9 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const uniforms = {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
-      uYaw: { value: 0.12 },
-      uPitch: { value: 0.18 },
-      uDistance: { value: 38 },
+      uYaw: { value: -0.16 },
+      uPitch: { value: 0.27 },
+      uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uModelActivation: { value: 0 },
       uModelGradient: { value: 0 },
@@ -179,7 +179,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const renderPass = new RenderPass(blackHoleScene, blackHoleCamera);
     const composer = new EffectComposer(renderer);
     composer.addPass(renderPass);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.52, 0.82);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.72, 0.66, 0.72);
     composer.addPass(bloom);
     const transitionPass = new ShaderPass({
       uniforms: {
@@ -203,11 +203,11 @@ void main() {
     composer.addPass(transitionPass);
     composer.addPass(new OutputPass());
 
-    let yaw = 0.12;
-    let pitch = 0.18;
-    let distance = 38;
+    let yaw = -0.16;
+    let pitch = 0.27;
+    let distance = 46;
     const introStartedAt = performance.now();
-    const introDuration = 8200;
+    const introDuration = 10500;
     let introActive = true;
     let transitionStartedAt: number | null = null;
     let pointerDown: { x: number; y: number } | null = null;
@@ -232,7 +232,7 @@ void main() {
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      const renderScale = Math.min(0.7, 1200 / width);
+      const renderScale = Math.min(0.82, 1440 / width);
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
@@ -274,8 +274,8 @@ void main() {
     const onDoubleClick = () => {
       if (phaseRef.current !== 'approach') return;
       introActive = false;
-      yaw = 0.12;
-      pitch = 0.18;
+      yaw = -0.16;
+      pitch = 0.27;
       uniforms.uYaw.value = yaw;
       uniforms.uPitch.value = pitch;
       setDistance(27);
@@ -313,9 +313,9 @@ void main() {
       if (stage === 'approach' && introActive) {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
         const eased = 1 - Math.pow(1 - raw, 3);
-        yaw = 0.12 + eased * 0.14;
-        pitch = 0.18 - eased * 0.045;
-        setDistance(38 - eased * 11);
+        yaw = -0.16 + eased * 0.31;
+        pitch = 0.27 - eased * 0.075;
+        setDistance(46 - eased * 19);
         if (raw >= 1) introActive = false;
       }
 
@@ -324,18 +324,18 @@ void main() {
         transitionStartedAt = elapsed;
         const returningToApproach = stage === 'approach';
         if (returningToApproach) {
-          yaw = 0.12;
-          pitch = 0.18;
-          setDistance(27);
+          yaw = -0.16;
+          pitch = 0.27;
+          setDistance(30);
           tesseract.controls.enabled = false;
-          bloom.strength = 0.48;
+          bloom.strength = 0.72;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
           tesseract.camera.position.set(0, 1.2, 57);
           tesseract.camera.lookAt(0, 0, 0);
           tesseract.controls.enabled = true;
-          bloom.strength = 0.28;
+          bloom.strength = 0.38;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
