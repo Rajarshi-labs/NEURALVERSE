@@ -186,7 +186,6 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     let pitch = 0.18;
     let distance = 27;
     let pointerDown: { x: number; y: number } | null = null;
-    let pointerDragged = false;
     let raf = 0;
     const clock = new THREE.Clock();
     let nearHorizonState = false;
@@ -206,7 +205,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      const renderScale = Math.min(0.82, 1500 / width);
+      const renderScale = Math.min(0.7, 1200 / width);
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
@@ -218,14 +217,12 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const onPointerDown = (event: PointerEvent) => {
       if (phaseRef.current !== 'approach') return;
       pointerDown = { x: event.clientX, y: event.clientY };
-      pointerDragged = false;
       renderer.domElement.setPointerCapture?.(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent) => {
       if (!pointerDown || phaseRef.current !== 'approach') return;
       const dx = event.clientX - pointerDown.x;
       const dy = event.clientY - pointerDown.y;
-      if (Math.abs(dx) + Math.abs(dy) > 1) pointerDragged = true;
       yaw -= dx * 0.0044;
       pitch = Math.max(-1.22, Math.min(1.22, pitch + dy * 0.0044));
       pointerDown = { x: event.clientX, y: event.clientY };
@@ -236,9 +233,14 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       pointerDown = null;
     };
     const onWheel = (event: WheelEvent) => {
-      if (phaseRef.current !== 'approach') return;
       event.preventDefault();
-      setDistance(distance + event.deltaY * 0.018);
+      if (phaseRef.current === 'approach') {
+        setDistance(distance + event.deltaY * 0.018);
+      } else {
+        const forward = new THREE.Vector3();
+        tesseract.camera.getWorldDirection(forward);
+        tesseract.camera.position.addScaledVector(forward, -event.deltaY * 0.012);
+      }
     };
     const onDoubleClick = () => {
       if (phaseRef.current !== 'approach') return;
