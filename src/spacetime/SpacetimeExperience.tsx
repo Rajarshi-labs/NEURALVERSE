@@ -355,7 +355,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
           <ArrowLeft size={15} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'GARGANTUA / SCHWARZSCHILD FIELD' : 'TESSERACT / FOUR-DIMENSIONAL SPACE'}
+          {phase === 'approach' ? 'GARGANTUA / SCHWARZSCHILD-INSPIRED LENSING' : 'TESSERACT / FOUR-DIMENSIONAL SPACE'}
         </div>
         <div className="spacetime-top-right">
           <span className={running ? 'spacetime-live is-running' : 'spacetime-live'}>
