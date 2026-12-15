@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { MLP, type NetworkSnapshot } from '../engine/mlp';
 import { schwarzschildFragmentShader, schwarzschildVertexShader } from './SchwarzschildShader';
 import { TesseractWorld } from './TesseractWorld';
@@ -149,7 +150,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       uTime: { value: 0 },
       uYaw: { value: 0.12 },
       uPitch: { value: 0.18 },
-      uDistance: { value: 27 },
+      uDistance: { value: 38 },
       uMass: { value: 1.0 },
       uModelActivation: { value: 0 },
       uModelGradient: { value: 0 },
@@ -180,11 +181,35 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     composer.addPass(renderPass);
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.52, 0.82);
     composer.addPass(bloom);
+    const transitionPass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uOpacity: { value: 0 },
+      },
+      vertexShader: `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+      fragmentShader: `uniform sampler2D tDiffuse;
+uniform float uOpacity;
+varying vec2 vUv;
+void main() {
+  vec4 sceneColor = texture2D(tDiffuse, vUv);
+  vec3 spaceBlack = vec3(0.0008, 0.002, 0.006);
+  gl_FragColor = vec4(mix(sceneColor.rgb, spaceBlack, clamp(uOpacity, 0.0, 1.0)), sceneColor.a);
+}`,
+    });
+    composer.addPass(transitionPass);
     composer.addPass(new OutputPass());
 
     let yaw = 0.12;
     let pitch = 0.18;
-    let distance = 27;
+    let distance = 38;
+    const introStartedAt = performance.now();
+    const introDuration = 8200;
+    let introActive = true;
+    let transitionStartedAt: number | null = null;
     let pointerDown: { x: number; y: number } | null = null;
     let raf = 0;
     const clock = new THREE.Clock();
@@ -202,6 +227,8 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       }
     };
 
+    setDistance(distance);
+
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
@@ -216,6 +243,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
 
     const onPointerDown = (event: PointerEvent) => {
       if (phaseRef.current !== 'approach') return;
+      introActive = false;
       pointerDown = { x: event.clientX, y: event.clientY };
       renderer.domElement.setPointerCapture?.(event.pointerId);
     };
@@ -235,6 +263,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       if (phaseRef.current === 'approach') {
+        introActive = false;
         setDistance(distance + event.deltaY * 0.018);
       } else {
         const forward = new THREE.Vector3();
@@ -244,6 +273,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     };
     const onDoubleClick = () => {
       if (phaseRef.current !== 'approach') return;
+      introActive = false;
       yaw = 0.12;
       pitch = 0.18;
       uniforms.uYaw.value = yaw;
@@ -253,6 +283,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
       if (event.code === 'KeyE' && phaseRef.current === 'approach') {
+        introActive = false;
         enterTesseract();
       } else if (event.code === 'Backspace' && phaseRef.current === 'tesseract') {
         event.preventDefault();
@@ -279,8 +310,18 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       const stage = phaseRef.current;
       const metrics = measureModel(snapshotRef.current);
 
+      if (stage === 'approach' && introActive) {
+        const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
+        const eased = 1 - Math.pow(1 - raw, 3);
+        yaw = 0.12 + eased * 0.14;
+        pitch = 0.18 - eased * 0.045;
+        setDistance(38 - eased * 11);
+        if (raw >= 1) introActive = false;
+      }
+
       if (stage !== phaseAtLastRender) {
         phaseAtLastRender = stage;
+        transitionStartedAt = elapsed;
         const returningToApproach = stage === 'approach';
         if (returningToApproach) {
           yaw = 0.12;
@@ -313,6 +354,14 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       } else {
         tesseract.controls.update(delta);
         tesseract.update(elapsed, timeSliceRef.current, metrics);
+      }
+
+      if (transitionStartedAt !== null) {
+        const transitionProgress = Math.min(1, Math.max(0, (elapsed - transitionStartedAt) / 0.82));
+        transitionPass.uniforms.uOpacity.value = 1 - transitionProgress;
+        if (transitionProgress >= 1) transitionStartedAt = null;
+      } else {
+        transitionPass.uniforms.uOpacity.value = 0;
       }
 
       composer.render();
@@ -377,7 +426,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
 
       {phase === 'approach' && (
         <div className="spacetime-near-field">
-          <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>27.0 M</strong></div>
+          <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>38.0 M</strong></div>
           {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>CROSS THE HORIZON <b>↗</b></button>}
         </div>
       )}
