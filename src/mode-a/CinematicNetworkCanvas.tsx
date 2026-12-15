@@ -311,6 +311,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected }:
     const signalPositions = new Float32Array(edges.length * 3);
     const signalColors = new Float32Array(edges.length * 3);
     const signalEnergy = new Float32Array(edges.length);
+    const signalSizes = new Float32Array(edges.length).fill(5.2);
     edges.forEach((edge, index) => {
       const color = (snapshot.weights[edge.layer]?.[edge.target]?.[edge.source] ?? 0) >= 0 ? positive : negative;
       signalColors.set([color.r, color.g, color.b], index * 3);
@@ -321,6 +322,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected }:
     signalGeometry.setAttribute('position', new THREE.BufferAttribute(signalPositions, 3));
     signalGeometry.setAttribute('color', new THREE.BufferAttribute(signalColors, 3));
     signalGeometry.setAttribute('aEnergy', new THREE.BufferAttribute(signalEnergy, 1));
+    signalGeometry.setAttribute('aSize', new THREE.BufferAttribute(signalSizes, 1));
     const signalMaterial = new THREE.ShaderMaterial({
       vertexShader: pointVertexShader,
       fragmentShader: signalFragmentShader,
