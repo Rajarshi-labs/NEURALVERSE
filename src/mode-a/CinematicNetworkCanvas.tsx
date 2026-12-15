@@ -144,18 +144,6 @@ const axonVertex = [
   '}',
 ].join('\n');
 
-const axonFragment = [
-  'varying vec3 vColor;',
-  'varying float vEnergy;',
-  'varying float vDepth;',
-  'void main() {',
-  '  float haze = exp(-max(0.0, vDepth - 7.0) * 0.012);',
-  '  float alpha = (0.018 + vEnergy * 0.105) * haze;',
-  '  vec3 tone = vColor * (0.26 + vEnergy * 1.05);',
-  '  gl_FragColor = vec4(tone, alpha);',
-  '}',
-].join('\n');
-
 const axonTubeVertex = [
   'attribute vec3 color;',
   'attribute float aEnergy;',
