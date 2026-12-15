@@ -6,7 +6,7 @@ import ModeA from './mode-a/ModeA';
 type View = 'home' | 'intelligence' | 'universe';
 
 export default function App() {
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>('intelligence');
   const [immersive, setImmersive] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
 
@@ -37,13 +37,7 @@ export default function App() {
   const goHome = () => { void exitFullscreen(); setView('home'); };
   const onImmersive = () => { if (document.fullscreenElement || immersive) void exitFullscreen(); else void enterFullscreen(); };
 
-  if (view === 'intelligence') return <ModeA onBack={goHome} onImmersive={onImmersive} />;
-  if (view === 'universe') return <main className="universe-preview">
-    <NeuralBackdrop density={560} />
-    <header className="site-header"><button className="wordmark" onClick={goHome}><span className="brand-mark"><i /><i /><i /></span> NEURALVERSE</button><button className="nav-link" onClick={goHome}><X size={15}/> EXIT WORLD</button></header>
-    <section className="universe-content"><div className="status-kicker"><span className="status-pulse"/> WORLD 02 <b>/</b> IN DEVELOPMENT</div><div className="universe-glyph"><Orbit size={44} strokeWidth={1}/></div><h1>Artificial<br/><em>Universe.</em></h1><p>A standalone generative world is being engineered: procedural structures, GPU particle dynamics, custom shader systems and a physics playground. It will ship as its own experience—not a reskin of the intelligence lab.</p><div className="development-progress"><span>ENGINEERING QUEUE</span><div><i/></div><strong>UP NEXT</strong></div><button className="outline-button" onClick={goHome}><ArrowRight size={16}/> RETURN TO THE UNIVERSE HUB</button></section>
-    <div className="universe-foot"><span>INDEPENDENT SIMULATION / NO MODEL DEPENDENCY</span><span>NEURALVERSE LABS © 2026</span></div>
-  </main>;
+  if (view === 'intelligence' || view === 'universe') return <ModeA onBack={goHome} onImmersive={onImmersive} />;
 
   return <main className="home-shell">
     <NeuralBackdrop density={520} className="home-backdrop" />
