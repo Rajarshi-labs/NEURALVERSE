@@ -1,57 +1,38 @@
-# Milestones
+# Milestones — spacetime experience
 
-## 0.1.0 — Foundation + Mode A vertical slice (current)
+## Draft PR: immersive spacetime foundation
 
-- [x] App shell and world selection.
-- [x] Immersive/fullscreen entry and exit.
-- [x] WebGL 2 landing field.
-- [x] Full-screen spatial 3D neural workspace.
-- [x] Actual XOR MLP with full-batch Adam optimization and worker-based training.
-- [x] Scripted cinematic camera introduction, free-flight controls and node focus/selection.
-- [x] Model-driven synaptic signals and neuron computation trace (z, bias, signed activation, incoming weights).
-- [x] 2–32–32–32–1 model with tanh hidden layers and Xavier initialization.
-- [x] Cinematic post-processing: high-threshold bloom, atmospheric particles, vignette and restrained film grain.
-- [x] Weighted 3D axon filaments with model-driven forward pulses and gradient-driven reverse pulses.
-- [x] Three-dimensional spherical layer volumes and strongest-three overview connectivity, with full local connectivity and dendrites on neuron selection.
-- [x] Worker pause/reset run-token handling and automated pause regression test.
-- [x] Minimal live HUD with input sample, train/pause/reset and live metrics.
-- [x] Responsive layouts and reduced-motion handling.
-- [x] Documentation and CI workflow.
-- [x] Dependency-resolved build and test run on CI.
-- [ ] Real GPU/browser matrix verification.
+- [x] Separate `spacetime-experience` branch; leave `main` untouched.
+- [x] Full-screen WebGL 2 scene controller and phase switching.
+- [x] GLSL 3.0 Schwarzschild-inspired ray-integration shader.
+- [x] Procedural accretion-disk shading, starfield and photon-sphere glow approximation.
+- [x] Observer orbit and approach/retreat controls.
+- [x] Four-dimensional hypercube topology (16 vertices, 32 edges).
+- [x] Six 4D plane rotations and perspective projection.
+- [x] Nineteen W-coordinate slices, translucent cube faces and inter-slice worldline fibres.
+- [x] Interactive W-slice emphasis control and free-flight camera.
+- [x] Existing XOR worker connected through measured activation, gradient and loss values.
+- [x] 4D topology and rotation unit tests.
+- [x] TypeScript, unit tests and production build pass in GitHub Actions.
+- [ ] Runtime GLSL compilation and visual inspection in Chrome/Edge.
+- [ ] Performance and thermal profiling on RTX 3050.
+- [ ] WebGL context-loss/restoration tests.
+- [ ] Accessibility review and reduced-motion behaviour for scene transitions.
 
-## 0.2.0 — Mode A hardening
+## Next spacetime hardening
 
-- [ ] Browser E2E tests for scene controls and WebGL worker lifecycle.
-- [ ] Context-loss and context-restoration UI.
-- [ ] GPU capability report surfaced in diagnostics.
-- [ ] Model export/import and deterministic experiment presets.
-- [ ] Configurable network topologies and selectable learning experiments.
-- [ ] More datasets beyond XOR, including non-linear and multi-class examples.
-- [ ] Step-by-step forward pass and backpropagation/gradient inspection.
-- [ ] Model export/import and deterministic experiment presets.
-- [ ] Accessibility pass for all controls and overlays.
+- [ ] Add measured adaptive render scale.
+- [ ] Replace fixed ray step with a distance-aware integration step and convergence tests.
+- [ ] Validate the central-force approximation against reference Schwarzschild null-geodesic trajectories.
+- [ ] Add transition fade/cut choreography between the black-hole field and tesseract corridor.
+- [ ] Add camera bookmarks and guided exploration paths.
+- [ ] Add automated browser tests for scroll/orbit, phase switching and W-slice control.
+- [ ] Profile shader cost, frame time, VRAM and thermals across desktop and mobile devices.
 
-## 0.3.0 — Mode B engine foundation
+## Later scientific and creative extensions
 
-- [ ] Independent scene manager and renderer lifecycle.
-- [ ] Procedural geometry and material graph.
-- [ ] GPU particle simulation with a measured fallback.
-- [ ] Gravity/attractor controls.
-- [ ] Shader experiment presets.
-- [ ] World-specific camera and interaction system.
-
-## 0.4.0 — Mode B creative suite
-
-- [ ] Save/share experiment parameters.
-- [ ] Multiple procedural worlds.
-- [ ] Audio-reactive visualization as an optional layer.
-- [ ] Performance tiers and render-quality controls.
-
-## 1.0.0 — Production release
-
-- [ ] Full browser/device QA matrix.
-- [ ] WebGPU backend only after parity and stability verification.
-- [ ] Security and privacy review.
-- [ ] Error and performance telemetry with privacy-conscious defaults.
-- [ ] Deployment and operational documentation.
+- [ ] Optional Kerr metric with explicit spin parameter, after independent numerical validation.
+- [ ] More physically grounded accretion-disk emission and Doppler/gravitational redshift treatment.
+- [ ] Configurable 4D transformations, slicing planes and projection types.
+- [ ] Independent Artificial Universe simulation engine (Mode B).
+- [ ] WebGPU implementation only after a measured WebGL 2 baseline and shader parity plan.

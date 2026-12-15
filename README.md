@@ -1,105 +1,106 @@
 # NEURALVERSE
 
-**Two independent computational worlds. One interactive universe.**
+**An interactive journey through spacetime and computation.**
 
-NEURALVERSE is an experimental WebGL platform for exploring artificial intelligence and generative digital environments. The first development slice ships the application shell and **Mode A — Real Intelligence**. **Mode B — Artificial Universe** has its own route and product boundary, but its independent simulation engine is intentionally scheduled as the next milestone.
+NEURALVERSE is a real-time WebGL experience. The current **spacetime-experience** branch changes the former diagram-first Real Intelligence scene into two connected environments: a black-hole approach field and an explorable four-dimensional hypercube corridor.
 
-> The first live model is a real, browser-side 2–32–32–32–1 multilayer perceptron trained on XOR. The displayed activations and weights are read from the model state; they are not fabricated for the visualization.
+This is a live renderer, not a pre-rendered film. The GPU runs a custom fragment shader for the black-hole view, while Three.js renders the 4D geometry after mathematical rotation and projection.
 
-## Current release: 0.1.0
+## Current experience
 
-- Cinematic landing page with a custom Three.js/WebGL neural field.
-- Separate entry points for Real Intelligence and Artificial Universe.
-- Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
-- A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
-- Hidden layers are distributed through 3D spherical volumes rather than flat planes.
-- Weighted connections are fine 3D axon filaments with surface lighting. The overview shows the strongest three actual incoming weights per neuron; selecting a neuron reveals its full connected paths and branching morphology.
-- Forward signal pulses follow active weighted paths; reverse amber pulses show measured gradients while training.
-- Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, full-batch backpropagation and Adam optimization, trained in a dedicated Web Worker.
-- Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
-- Minimal live HUD with XOR input selection, train/pause/reset and live epoch, loss, accuracy and output.
-- Pause is worker-acknowledged: after the pause acknowledgement, the worker cannot advance or publish another training epoch.
-- Reduced-motion support, mobile layout, WebGL initialization fallback and resource cleanup.
-- Separate docs for architecture, graphics decisions and the release roadmap.
+### Gargantua — Schwarzschild-inspired lensing
+
+- A full-screen GLSL 3.0 fragment shader traces light rays through an approximate static, spherically symmetric gravitational field.
+- The ray path is integrated in the shader with an RK4-style update.
+- The field renders a dark capture region, an approximate photon-sphere glow, a procedural accretion disk, Doppler-like brightness variation and a procedurally generated starfield.
+- Drag to orbit the observer and use the scroll wheel to approach or move away.
+- At close range, use the on-screen control or press **E** to enter the next environment.
+
+**Scientific scope:** this is a Schwarzschild-inspired real-time visual approximation. It is not the Interstellar DNGR renderer, does not solve the full Kerr metric for a spinning black hole, and is not a validated astrophysics simulator.
+
+### Tesseract — a 4D geometry corridor
+
+- The central hypercube has **16 four-dimensional vertices and 32 edges**.
+- Its vertices undergo rotations in the XY, YZ, XZ, XW, YW and ZW planes.
+- A perspective projection maps the rotated 4D coordinates into the 3D scene.
+- Nineteen W-coordinate slices are arranged as a corridor, with translucent cell faces and fibres joining corresponding vertices between neighbouring slices.
+- Move the W-coordinate slider to emphasise a different cross-section.
+- Use **W A S D**, mouse-look and the scroll wheel to navigate the corridor. Press **Backspace** to return to the black-hole field.
+
+The tesseract is a mathematically defined four-dimensional object represented through three-dimensional projections and cross-sections. A conventional display cannot show a fourth spatial dimension directly.
+
+## The live learning connection
+
+The existing 2–32–32–32–1 XOR multilayer perceptron still trains in a dedicated Web Worker using full-batch backpropagation and Adam. Actual activation, gradient and loss measurements modulate selected visual parameters in both environments.
+
+This small model is an interactive learning signal source; it is not a general-purpose AI model and it does not calculate the black-hole geometry.
 
 ## Requirements
 
-- Node.js **22.12+** (Vite 8 requirement).
-- npm 10+ recommended.
-- A browser with WebGL 2 for the full 3D experience. A compatible GPU driver is required for hardware acceleration.
+- Node.js **22.12+** and npm.
+- A browser with a working WebGL 2 context and current GPU drivers.
+- The black-hole fragment shader is computationally heavier than the former network diagram. Internal render resolution is capped in this branch; frame rate still depends on the browser, GPU, driver and screen size.
 
-## Run locally
+## Run this branch locally
 
-```bash
-npm install
-npm run dev
+From your existing repository folder in PowerShell:
+
+```powershell
+git fetch origin
+git checkout spacetime-experience
+npm.cmd install
+npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. The development server binds to `0.0.0.0` so it can also be opened from another device on the same network.
+Open the localhost URL printed by Vite.
 
-## Quality checks
+To return to the current main branch:
 
-```bash
-npm run typecheck
-npm test
-npm run build
-npm run preview
+```powershell
+git checkout main
 ```
-
-The GitHub Actions workflow runs type checking, unit tests and a production build on pushes and pull requests.
 
 ## Controls
 
-### Home
-- **Enter Real Intelligence** or press `A` to open Mode A.
-- **Artificial Universe** or press `B` to open the Mode B development preview.
-- Use **Immersive** to request browser fullscreen. Press Escape to exit.
+| Environment | Control | Action |
+|---|---|---|
+| Black hole | Drag | Change observer direction |
+| Black hole | Scroll | Approach / retreat |
+| Black hole | Double-click | Reset observer view |
+| Black hole | E | Enter the tesseract |
+| Tesseract | W A S D + mouse drag | Fly and look |
+| Tesseract | Scroll | Move along the view direction |
+| Tesseract | W-slice slider | Change the emphasised 4D cross-section |
+| Tesseract | Backspace | Return to black hole |
 
-### Mode A
-- The opening camera sequence flies through the 3D neural volumes; press any movement key or drag to take control early.
-- Use `W A S D` to fly, drag the mouse to look, `R / F` to move vertically, and the scroll wheel to move along the viewing direction.
-- Click a neuron to move the camera toward it and inspect its weighted input (`z`), bias, signed activation and incoming weights.
-- Choose one of the four XOR inputs to change the live forward pass.
-- Start / pause backpropagation training. Reset restores the seeded model.
+The training controls remain in the lower HUD: train, pause and reset. Pause is acknowledged by the worker; after that acknowledgement, no old scheduled callback can advance another epoch.
 
 ## Architecture
 
 ```text
 src/
-  App.tsx                      Application shell and world routing
-  components/NeuralBackdrop    Landing WebGL neural field
-  mode-a/CinematicNetworkCanvas.tsx  Live 3D neural field, fly-through and post-processing
-  engine/mlp.ts                Actual MLP forward/backpropagation
-  engine/training.worker.ts    Isolated training loop
-  engine/capabilities.ts       Non-invasive WebGL 2 / WebGPU capability probe
-  mode-a/                      Independent Real Intelligence experience
-  mode-b/                      Reserved for the independent generative engine
-  styles/global.css            Visual system and responsive layouts
-
-docs/
-  ARCHITECTURE.md
-  GRAPHICS.md
-  ROADMAP.md
-  VERIFICATION.md
+  App.tsx
+  mode-a/ModeA.tsx                 Spacetime experience entry point
+  spacetime/
+    SpacetimeExperience.tsx       Scene lifecycle, controls and learning bridge
+    SchwarzschildShader.ts        GLSL 3.0 ray integration and black-hole shading
+    TesseractWorld.ts             4D hypercube, projection and time-slice corridor
+    SpacetimeExperience.css       Minimal immersive HUD
+    TesseractWorld.test.ts        4D topology and rotation tests
+  engine/
+    mlp.ts                        Actual XOR model and Adam optimizer
+    training.worker.ts            Isolated training, pause and reset protocol
 ```
 
-Mode A and Mode B must not import one another. Shared code belongs in `src/engine` or `src/components` only when it is genuinely mode-agnostic.
+## Verification and limitations
 
-## Graphics policy
+The draft pull request runs the repository's TypeScript checks, unit tests and production build. Those checks do not compile the GLSL on a physical GPU or prove how cinematic the scene looks in a browser. No frame-time, VRAM, thermal or GPU compatibility matrix has been measured yet.
 
-The production renderer in this release is Three.js `WebGLRenderer` (WebGL 2). WebGPU is a progressive enhancement target, not a requirement for accessing the product. Do not claim WebGPU compute is active until a real backend has been implemented, selected, and tested on supported browsers. Likewise, do not interpret the 3D rendering of the MLP as the computation itself: the MLP runs in a Web Worker; Three.js visualizes its real state.
+The current model is still the 99-neuron XOR network. The new 4D world is a mathematical visualization, not a physical time machine or a true haptic 4D device. The black-hole renderer is an approximation, not a reproduction of the film's proprietary visual-effects pipeline.
 
-## Deployment
+## Review branch
 
-This is a Vite static application. Build with `npm run build` and publish the `dist/` directory through Netlify, GitHub Pages (with the correct base path), Cloudflare Pages or another static host. No API keys or backend service are needed for the current XOR experiment.
-
-## Known limitations in 0.1.0
-
-- The current training model is a 2–32–32–32–1 MLP (99 neurons and 2,144 trainable connections) trained on four XOR samples. It is a real, inspectable neural network, but not a general-purpose deep-learning platform or a large-model training environment.
-- The forward signal animation visualizes source activation multiplied by the corresponding live weight; reverse amber pulses visualize the measured weight gradients during training. These are explanatory visual encodings of the forward and backward passes, not a physical simulation of electrons.
-- Mode B is a separate coming-soon experience. Its procedural simulation engine has not shipped yet.
-- GitHub Actions validates dependencies, TypeScript, unit tests and the production bundle. A manual browser/GPU compatibility matrix is still required before calling the experience production-ready.
-- GPU performance varies by browser, driver, device thermal state and screen resolution. Quality scaling and compatibility fallbacks are required for a stable public release.
+The spacetime work is kept on the separate `spacetime-experience` branch and in draft pull request [#1](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1). It has not been merged into `main`.
 
 ## License
 

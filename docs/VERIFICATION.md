@@ -1,20 +1,36 @@
-# Verification record — cinematic and training-control pass
-
-This record separates automated code validation from visual testing on physical hardware.
+# Verification record — spacetime experience draft
 
 ## Verified in GitHub Actions
 
-- Commit [bbe675f](https://github.com/Rajarshi-labs/NEURALVERSE/commit/bbe675f533f9ed4db67a74010dd5a1ca1a82bf33) passed the CI workflow: dependency installation, strict TypeScript checking, all unit tests and the production Vite build.
-- The deterministic 2–32–32–32–1 model test trains all four XOR examples to 100% classification accuracy with full-batch Adam after 1,000 epochs and checks post-update loss below 0.001.
-- A worker regression test starts training, sends pause, waits 600 ms and verifies that no further snapshot or epoch is published after the pause acknowledgement.
-- The renderer uses 3D spherical-volume layer placement, merged axon tube geometry, model-derived strongest-three overview paths, selected-node connectivity, custom shaders, fly controls and live forward/gradient bindings.
+The current draft PR head `8e2a738c24d45955028c62c059e89dabae855003` passed the repository CI workflow:
+- Dependency installation.
+- Strict TypeScript checking.
+- Unit tests, including tesseract topology, norm-preserving 4D rotations and finite projection.
+- Production Vite build.
 
-## Not verified on physical hardware
+Run: [GitHub Actions 49557817791](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49557817791)
 
-- No manual browser capture of the current renderer has been recorded. The scene composition, camera movement and final image quality still need to be inspected in Chrome/Edge on the RTX 3050 laptop.
-- No measured frame-time, VRAM, thermal or long-session stability results are available.
-- WebGPU is not implemented as an active renderer or compute backend. This release uses WebGL 2.
+## What the tests do not verify
 
-## Local verification
+- The CI pipeline does not run the fragment shader on a physical WebGL 2 GPU. Runtime GLSL compilation and image output are not established by TypeScript or Vite build success.
+- No browser screenshot or manual visual review of this branch has been captured yet.
+- No measured FPS, frame-time, VRAM, thermal or long-session results are available for the RTX 3050 laptop.
+- The black-hole shader is a Schwarzschild-inspired approximation, not a full Kerr metric solver or a reproduction of Interstellar's DNGR renderer.
+- The 4D corridor is a 4D hypercube with genuine rotations and a 3D projection; it is not a literal fourth spatial dimension visible to a physical display.
 
-Pull the latest `main`, run `npm.cmd install`, then `npm.cmd run dev`. Let the camera flight finish; test WASD/mouse/R/F/scroll navigation, select a neuron to reveal all its paths and dendrites, start training and pause it. Confirm the epoch stops changing after the pause acknowledgement. Reset restores the seeded model and default `0,1` input.
+## Local review
+
+The changes are in the draft PR branch, not `main`:
+
+```powershell
+git fetch origin
+git checkout spacetime-experience
+npm.cmd install
+npm.cmd run dev
+```
+
+Review the black-hole shader for valid compilation and visible lensing. Drag to orbit, scroll toward the horizon, press E to enter the tesseract, manipulate the W-slice, fly through with WASD/mouse, and verify Backspace returns to the black-hole field. Start and pause model training; confirm its epoch stops after pause acknowledgement.
+
+## Release gate
+
+Do not merge into `main` or describe the branch as production-ready until the runtime shader and interactive scene have been inspected on the RTX 3050 laptop and the performance/thermal behaviour has been measured.

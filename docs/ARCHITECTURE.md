@@ -1,65 +1,48 @@
-# Architecture and system boundaries
+# Architecture — spacetime experience
 
-## Product topology
+## Product boundary
 
-NEURALVERSE has one application shell and two strictly independent worlds:
+The `spacetime-experience` branch changes Mode A from a network-diagram renderer to one immersive experience with two sequential environments:
 
-- **Mode A — Real Intelligence:** trainable models, neural topology, inference, activation and parameter inspection.
-- **Mode B — Artificial Universe:** a future independent generative art and simulation environment.
+1. **Black-hole approach:** a GLSL 3.0 full-screen ray-integration scene.
+2. **Tesseract corridor:** a Three.js scene generated from a four-dimensional hypercube and a sequence of W-coordinate slices.
 
-The worlds share routing, design tokens, capability detection, asset lifecycle conventions and accessible controls. They do not share simulation state or import each other's modules.
+Mode B remains independent and is not coupled to either spacetime environment.
 
 ## Runtime layers
 
-1. **Application shell:** React, navigation, immersive/fullscreen handling, global error boundaries (planned), route selection.
-2. **Experience layer:** each mode owns its scene, controls, state and feature logic.
-3. **Graphics layer:** Three.js scene/camera/materials and WebGL 2 renderer for this release.
-4. **Compute layer:** Mode A's MLP trains in a module Web Worker. A future model runtime may be browser-based or backed by a Python/PyTorch service; this must not be conflated with graphics rendering.
-5. **Device layer:** browser APIs, GPU driver, WebGL context, worker support and optional WebGPU capability.
+1. **Application shell:** React routes, browser fullscreen handling and experience entry point.
+2. **Experience controller:** `SpacetimeExperience.tsx` owns the worker, scene lifecycle, UI controls, observer controls and phase switching.
+3. **Black-hole renderer:** `SchwarzschildShader.ts` contains the vertex and fragment shaders. The fragment shader integrates a ray path and shades the sky, capture region and accretion-disk intersection.
+4. **4D geometry renderer:** `TesseractWorld.ts` creates the hypercube, performs 4D plane rotations, projects into 3D and updates the temporal corridor.
+5. **Learning compute:** the XOR MLP runs in a dedicated worker. It is independent of the graphics renderer.
 
-## Mode A data flow
+## Black-hole ray path
 
-```text
-XOR samples + full-batch Adam (learning rate 0.01)
-          |
-          v
-Dedicated training Worker
-          |
-          v
-MLP forward pass / loss / backpropagation
-          |
-          v
-Snapshot { weights, biases, weightGradients, preActivations, activations, loss, accuracy, epoch }
-          |
-          +------> React inspector and metric readouts
-          |
-          +------> Three.js field: 99 neural units in spherical layer volumes, 2,144 lit axon tubes, strongest-three overview selection, focused dendritic morphology, forward signals, reverse gradient pulses, depth particles and restrained filmic post-processing
-```
+The camera origin and ray direction are derived from the observer yaw, pitch and distance. The fragment shader numerically advances each ray through a Schwarzschild-inspired central-force approximation, detects capture near the horizon, tests for an accretion-disk plane crossing, and shades the first visible result.
 
-The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations, gradients or loss values. Forward signal intensity is derived from the source neuron's activation and that edge's weight; reverse signal intensity is derived from the corresponding measured weight gradient. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. Each hidden layer distributes neurons through the interior of a 3D spherical volume, not a flat disc or hollow shell. The overview renders the strongest three incoming weights for each target neuron; clicking a neuron reveals every connected incoming/outgoing path and its own branching morphology. A scripted camera flight introduces the scene, then free-flight controls (WASD, mouse-look, R/F vertical movement and scroll dolly) let the user move through it. Clicking a node interrupts flight and moves the camera close to that neuron.
+The renderer provides an educational visual approximation. It does not implement a full general-relativistic Kerr geodesic solver, spin parameter, polarisation transport, full radiative transfer or the DNGR renderer used for the film.
 
-## Model definition
+## Tesseract geometry
 
-- Topology: 2 input neurons, three hidden layers of 32 neurons each, and 1 output (99 neurons, 2,144 trainable weights).
-- Task: XOR binary classification.
-- Hidden activation: tanh; output activation: sigmoid.
-- Loss: binary cross-entropy.
-- Initialization: Xavier uniform weights with zero biases.
-- Optimization: full-batch backpropagation with Adam (β1 = 0.9, β2 = 0.999).
-- Learning rate: fixed at 0.01 for this experiment.
-- Execution: a dedicated worker; rendering/UI remains on the main thread.
+The hypercube is defined by all 16 sign combinations of four coordinates. Edges are pairs of vertices that differ in exactly one bit, giving 32 edges.
 
-This is an educational, inspectable model, not a claim of frontier AI capability.
+The transformation applies six plane rotations:
+- XY, YZ, XZ — rotations within the three displayed spatial coordinates.
+- XW, YW, ZW — rotations involving the fourth coordinate.
 
-## Dependency rules
+The rotated 4D point is perspective-projected into 3D. For the corridor, 19 W values are sampled. Each sample generates an eight-vertex cube with 12 edges and six faces. Translucent faces and fibres between matching vertices provide continuity between slices. The slider controls which W-slice is emphasised.
 
-- `App.tsx` may import either mode entry point.
-- `mode-a/**` must not import `mode-b/**`; `mode-b/**` must not import `mode-a/**`.
-- Mode-independent infrastructure belongs in `engine/**` or `components/**`.
-- Keep WebGL lifecycle ownership inside scene components. Always dispose geometries, materials, renderers, observers, listeners and animation frames on unmount.
-- Keep expensive training and future data processing off the UI thread.
-- The training worker uses a run token and an acknowledged pause/reset path. Once the pause acknowledgement is posted, no older scheduled callback can perform another optimizer step.
+## Learning bridge
 
-## Future backend seam
+The worker emits model snapshots with activations, gradients, loss, accuracy and epoch. The experience derives bounded scalar values from the measured activation and gradient magnitudes and uses them to modulate shader brightness and four-dimensional rotation parameters.
 
-When Mode A needs larger models, implement a versioned training/inference API with typed request/response payloads and WebSocket progress updates. Keep provider credentials server-side. A remote model backend must be optional; the local XOR lab should remain independently usable.
+The model does not generate the gravitational field or the 4D topology. The graphics engine does not perform training. These are separate systems connected by a narrow, explicit data bridge.
+
+## Lifecycle and performance
+
+- The renderer, shader materials, geometries, composer, controls, observers, event listeners and animation frame are disposed on unmount.
+- The black-hole scene uses a capped internal render resolution because ray integration is evaluated per fragment.
+- Tesseract edges, vertices, panels and temporal fibres use instanced or buffered geometry.
+- The training worker remains off the UI thread.
+- Physical-GPU performance is not inferred from CI success; frame time and thermal behaviour require device testing.
