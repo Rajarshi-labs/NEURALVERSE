@@ -61,11 +61,14 @@ function buildNetwork() {
         y = 0;
         z = 0;
       } else {
-        const radius = 9.6 * Math.sqrt((neuron + 0.5) / size);
-        const angle = neuron * GOLDEN_ANGLE + layer * 0.53;
-        y = Math.cos(angle) * radius;
-        z = Math.sin(angle) * radius;
-        xDrift = Math.sin(angle * 0.63 + layer) * 0.68;
+        // Fibonacci points distributed on a 3D spherical volume, not a flat disc.
+        const vertical = 1 - (2 * (neuron + 0.5)) / size;
+        const radial = Math.sqrt(Math.max(0, 1 - vertical * vertical));
+        const angle = neuron * GOLDEN_ANGLE + layer * 0.71;
+        const radius = 8.4;
+        y = vertical * radius;
+        z = Math.sin(angle) * radial * radius;
+        xDrift = Math.cos(angle) * radial * radius * 0.58;
       }
       nodes.push({
         layer,
