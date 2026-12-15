@@ -10,10 +10,12 @@ NEURALVERSE is an experimental WebGL platform for exploring artificial intellige
 
 - Cinematic landing page with a custom Three.js/WebGL neural field.
 - Separate entry points for Real Intelligence and Artificial Universe.
-- Interactive 3D neural network with orbit camera, zoom and node selection.
-- Real sigmoid MLP with backpropagation and stochastic sample ordering.
-- XOR training in a dedicated Web Worker so the interface remains responsive.
-- Live loss, accuracy, epoch, inference and activation readouts.
+- Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
+- Orbit, pan, zoom and click-to-focus navigation through the network.
+- Live signal markers and connection colors driven by actual weights and source activations.
+- Real sigmoid MLP with backpropagation and stochastic sample ordering, trained in a dedicated Web Worker.
+- Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
+- Minimal training dock with XOR input selection, training controls, learning rate, epoch, loss and accuracy.
 - Reduced-motion support, mobile layout, WebGL initialization fallback and resource cleanup.
 - Separate docs for architecture, graphics decisions and the release roadmap.
 
@@ -51,11 +53,11 @@ The GitHub Actions workflow runs type checking, unit tests and a production buil
 - Use **Immersive** to request browser fullscreen. Press Escape to exit.
 
 ### Mode A
-- Drag the 3D canvas to orbit.
-- Scroll to zoom.
-- Click a neuron to inspect its activation and bias.
-- Choose an XOR input sample to inspect the model output.
-- Start / pause training and adjust the learning rate.
+- Drag the 3D scene to orbit; right-drag to pan; scroll to zoom.
+- Click a neuron to fly the camera toward it and open its live computation trace.
+- Inspect its weighted input (`z`), bias, activation and incoming connection weights.
+- Choose one of the four XOR input samples and watch the model's output change.
+- Start / pause backpropagation training and adjust the learning rate.
 - Reset restores the initial seeded model state.
 
 ## Architecture
@@ -90,9 +92,10 @@ This is a Vite static application. Build with `npm run build` and publish the `d
 
 ## Known limitations in 0.1.0
 
-- The current training model is deliberately small and educational; it is not a general-purpose deep-learning platform.
+- The current training model is deliberately small: a 2–8–8–1 MLP trained on four XOR samples. It is a real neural network, but not a general-purpose deep-learning platform or a large-model training environment.
+- The connection signal animation visualizes source activation multiplied by the corresponding live weight. It is an explanatory view of the forward pass, not a physical simulation of electrons.
 - Mode B is a separate coming-soon experience. Its procedural simulation engine has not shipped yet.
-- The isolated authoring environment could not complete `npm install`, so a dependency-resolved Vite build and real-browser GPU render remain unverified here. GitHub Actions is configured to run the project checks after push.
+- GitHub Actions validates dependencies, TypeScript, unit tests and the production bundle. A manual browser/GPU compatibility matrix is still required before calling the experience production-ready.
 - GPU performance varies by browser, driver, device thermal state and screen resolution. Quality scaling and compatibility fallbacks are required for a stable public release.
 
 ## License
