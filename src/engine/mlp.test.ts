@@ -17,19 +17,24 @@ describe('MLP', () => {
     }
   });
 
-  it('updates weights and loss state during training', () => {
+  it('updates weights, gradients and post-update loss during training', () => {
     const model = new MLP(42);
     const before = model.snapshot().weights[0][0][0];
-    const result = model.trainEpoch(0.5);
+    const result = model.trainEpoch(0.01);
     expect(result.epoch).toBe(1);
-    expect(model.snapshot().weights[0][0][0]).not.toBe(before);
+    expect(result.weights[0][0][0]).not.toBe(before);
+    expect(result.weightGradients[0][0][0]).not.toBe(0);
     expect(Number.isFinite(result.loss)).toBe(true);
   });
 
-  it('converges on XOR with a fixed seed and training schedule', () => {
-    const model = new MLP(7);
-    for (let i = 0; i < 8000; i += 1) model.trainEpoch(0.8);
-    const correct = XOR_SAMPLES.filter((s) => (model.predict(s.input) >= 0.5 ? 1 : 0) === s.target).length;
-    expect(correct).toBeGreaterThanOrEqual(3);
+  it('learns all four XOR cases with full-batch Adam', () => {
+    const model = new MLP(2026);
+    for (let i = 0; i < 1000; i += 1) model.trainEpoch(0.01);
+    const predictions = XOR_SAMPLES.map((sample) => model.predict(sample.input));
+    const correct = XOR_SAMPLES.filter((sample, index) =>
+      (predictions[index] >= 0.5 ? 1 : 0) === sample.target,
+    ).length;
+    expect(correct).toBe(4);
+    expect(model.loss).toBeLessThan(0.001);
   });
 });
