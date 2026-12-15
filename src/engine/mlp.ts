@@ -1,6 +1,7 @@
 export type Sample = { input: [number, number]; target: number; label: string };
 export type NetworkSnapshot = {
   activations: number[][];
+  preActivations: number[][];
   weights: number[][][];
   biases: number[][];
   loss: number;
@@ -25,6 +26,7 @@ export class MLP {
   loss = 0.693;
   accuracy = 0;
   activations: number[][] = [[0, 0], Array(8).fill(0), Array(8).fill(0), [0.5]];
+  preActivations: number[][] = [[], Array(8).fill(0), Array(8).fill(0), [0]];
   private snapshotListeners = new Set<(snapshot: NetworkSnapshot) => void>();
   private random: () => number;
 
@@ -60,6 +62,7 @@ export class MLP {
   snapshot(): NetworkSnapshot {
     return {
       activations: this.activations.map((layer) => [...layer]),
+      preActivations: this.preActivations.map((layer) => [...layer]),
       weights: this.weights.map((layer) => layer.map((row) => [...row])),
       biases: this.biases.map((layer) => [...layer]),
       loss: this.loss,
@@ -87,13 +90,16 @@ export class MLP {
 
   forward(input: number[]): number[][] {
     const layers: number[][] = [[...input]];
+    const preActivations: number[][] = [[]];
     for (let l = 0; l < this.weights.length; l += 1) {
       const previous = layers[l];
-      const next = this.weights[l].map((neuronWeights, j) =>
-        sigmoid(neuronWeights.reduce((sum, weight, i) => sum + weight * previous[i], this.biases[l][j])),
+      const zValues = this.weights[l].map((neuronWeights, j) =>
+        neuronWeights.reduce((sum, weight, i) => sum + weight * previous[i], this.biases[l][j]),
       );
-      layers.push(next);
+      preActivations.push(zValues);
+      layers.push(zValues.map(sigmoid));
     }
+    this.preActivations = preActivations;
     return layers;
   }
 
