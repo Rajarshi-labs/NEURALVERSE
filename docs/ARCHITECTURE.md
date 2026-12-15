@@ -20,7 +20,7 @@ The worlds share routing, design tokens, capability detection, asset lifecycle c
 ## Mode A data flow
 
 ```text
-XOR samples + learning rate
+XOR samples + fixed learning rate (0.8)
           |
           v
 Dedicated training Worker
@@ -33,18 +33,20 @@ Snapshot { weights, biases, preActivations, activations, loss, accuracy, epoch }
           |
           +------> React inspector and metric readouts
           |
-          +------> Three.js neurons, weighted edges and travelling signal markers
+          +------> Three.js field: 99 neurons, 2,144 weighted paths, live signals, depth particles and filmic post-processing
 ```
 
-The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations or loss values. Connection signal intensity is derived from the source neuron's activation and that edge's weight. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. The camera focuses the selected node; orbit, pan and zoom provide spatial navigation.
+The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations or loss values. Connection signal intensity is derived from the source neuron's activation and that edge's weight. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. A scripted camera flight introduces the scene, then free-flight controls (WASD, mouse-look, R/F vertical movement) let the user move through it. Clicking a node interrupts flight and moves the camera close to that neuron.
 
 ## Model definition
 
-- Topology: 2 input neurons, 8 neurons in hidden layer 1, 8 neurons in hidden layer 2, 1 sigmoid output.
+- Topology: 2 input neurons, three hidden layers of 32 neurons each, and 1 output (99 neurons, 2,144 trainable weights).
 - Task: XOR binary classification.
+- Hidden activation: tanh; output activation: sigmoid.
 - Loss: binary cross-entropy.
+- Initialization: Xavier uniform weights with zero biases.
 - Optimization: stochastic gradient descent over shuffled examples.
-- Learning rate: interactive range 0.05–1.80.
+- Learning rate: fixed at 0.8 for this experiment.
 - Execution: a dedicated worker; rendering/UI remains on the main thread.
 
 This is an educational, inspectable model, not a claim of frontier AI capability.

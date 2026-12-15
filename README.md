@@ -4,18 +4,18 @@
 
 NEURALVERSE is an experimental WebGL platform for exploring artificial intelligence and generative digital environments. The first development slice ships the application shell and **Mode A — Real Intelligence**. **Mode B — Artificial Universe** has its own route and product boundary, but its independent simulation engine is intentionally scheduled as the next milestone.
 
-> The first live model is a real, browser-side 2–8–8–1 multilayer perceptron trained on XOR. The displayed activations and weights are read from the model state; they are not fabricated for the visualization.
+> The first live model is a real, browser-side 2–32–32–32–1 multilayer perceptron trained on XOR. The displayed activations and weights are read from the model state; they are not fabricated for the visualization.
 
 ## Current release: 0.1.0
 
 - Cinematic landing page with a custom Three.js/WebGL neural field.
 - Separate entry points for Real Intelligence and Artificial Universe.
 - Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
-- Orbit, pan, zoom and click-to-focus navigation through the network.
+- A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
 - Live signal markers and connection colors driven by actual weights and source activations.
-- Real sigmoid MLP with backpropagation and stochastic sample ordering, trained in a dedicated Web Worker.
+- Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, backpropagation and shuffled samples, trained in a dedicated Web Worker.
 - Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
-- Minimal training dock with XOR input selection, training controls, learning rate, epoch, loss and accuracy.
+- Minimal live HUD with XOR input selection, train/pause/reset and live epoch, loss, accuracy and output.
 - Reduced-motion support, mobile layout, WebGL initialization fallback and resource cleanup.
 - Separate docs for architecture, graphics decisions and the release roadmap.
 
@@ -53,12 +53,11 @@ The GitHub Actions workflow runs type checking, unit tests and a production buil
 - Use **Immersive** to request browser fullscreen. Press Escape to exit.
 
 ### Mode A
-- Drag the 3D scene to orbit; right-drag to pan; scroll to zoom.
-- Click a neuron to fly the camera toward it and open its live computation trace.
-- Inspect its weighted input (`z`), bias, activation and incoming connection weights.
-- Choose one of the four XOR input samples and watch the model's output change.
-- Start / pause backpropagation training and adjust the learning rate.
-- Reset restores the initial seeded model state.
+- The opening camera sequence flies through the network; press any movement key or drag to take control early.
+- Use `W A S D` to fly, drag the mouse to look, and `R / F` to move vertically.
+- Click a neuron to move the camera toward it and inspect its weighted input (`z`), bias, signed activation and incoming weights.
+- Choose one of the four XOR inputs to change the live forward pass.
+- Start / pause backpropagation training. Reset restores the seeded model.
 
 ## Architecture
 
@@ -66,6 +65,7 @@ The GitHub Actions workflow runs type checking, unit tests and a production buil
 src/
   App.tsx                      Application shell and world routing
   components/NeuralBackdrop    Landing WebGL neural field
+  mode-a/CinematicNetworkCanvas.tsx  Live 3D neural field, fly-through and post-processing
   engine/mlp.ts                Actual MLP forward/backpropagation
   engine/training.worker.ts    Isolated training loop
   engine/capabilities.ts       Non-invasive WebGL 2 / WebGPU capability probe
@@ -92,7 +92,7 @@ This is a Vite static application. Build with `npm run build` and publish the `d
 
 ## Known limitations in 0.1.0
 
-- The current training model is deliberately small: a 2–8–8–1 MLP trained on four XOR samples. It is a real neural network, but not a general-purpose deep-learning platform or a large-model training environment.
+- The current training model is a 2–32–32–32–1 MLP (99 neurons and 2,144 trainable connections) trained on four XOR samples. It is a real, inspectable neural network, but not a general-purpose deep-learning platform or a large-model training environment.
 - The connection signal animation visualizes source activation multiplied by the corresponding live weight. It is an explanatory view of the forward pass, not a physical simulation of electrons.
 - Mode B is a separate coming-soon experience. Its procedural simulation engine has not shipped yet.
 - GitHub Actions validates dependencies, TypeScript, unit tests and the production bundle. A manual browser/GPU compatibility matrix is still required before calling the experience production-ready.

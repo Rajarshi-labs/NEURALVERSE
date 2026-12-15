@@ -7,9 +7,11 @@
 - [x] WebGL 2 landing field.
 - [x] Full-screen spatial 3D neural workspace.
 - [x] Actual XOR MLP and worker-based training.
-- [x] Camera focus, orbit/pan/zoom and node selection.
-- [x] Model-driven connection signals and neuron computation trace (z, bias, activation, incoming weights).
-- [x] Minimal training dock with input sample, learning rate and live metrics.
+- [x] Scripted cinematic camera introduction, free-flight controls and node focus/selection.
+- [x] Model-driven synaptic signals and neuron computation trace (z, bias, signed activation, incoming weights).
+- [x] 2–32–32–32–1 model with tanh hidden layers and Xavier initialization.
+- [x] Cinematic post-processing: bloom, atmospheric particles, vignette and restrained film grain.
+- [x] Minimal live HUD with input sample, train/pause/reset and live metrics.
 - [x] Responsive layouts and reduced-motion handling.
 - [x] Documentation and CI workflow.
 - [x] Dependency-resolved build and test run on CI.

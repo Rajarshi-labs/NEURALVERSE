@@ -2,7 +2,7 @@
 
 ## Current renderer
 
-Release 0.1.0 uses Three.js `WebGLRenderer`, which provides a WebGL 2 rendering path. The landing field and Mode A network are actual real-time 3D scenes, not videos or pre-rendered frames.
+Release 0.1.0 uses Three.js `WebGLRenderer` with a WebGL 2 path. Mode A is a real-time 3D scene rather than a video: its 99 neural units and 2,144 weighted connections are generated from the model topology, with live signal points, a dust field, a scripted camera flight, free-flight navigation, Unreal Bloom and a custom film-grain/vignette pass. The model still trains separately in a Web Worker; rendering does not perform the learning.
 
 ## WebGPU
 
