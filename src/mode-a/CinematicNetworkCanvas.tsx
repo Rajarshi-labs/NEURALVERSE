@@ -506,18 +506,21 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected }:
       const nodeSizeAttribute = nodeGeometry.getAttribute('aSize') as THREE.BufferAttribute;
 
       nodes.forEach((node, index) => {
-        const activation = data.activations[node.layer]?.[node.neuron] ?? 0;
+        const rawActivation = data.activations[node.layer]?.[node.neuron] ?? 0;
+        const activation = node.layer === 0 || node.layer === NETWORK_SIZES.length - 1
+          ? rawActivation
+          : (rawActivation + 1) * 0.5;
         const isSelected = activeSelection === (node.layer + ':' + node.neuron);
         const base = node.layer === NETWORK_SIZES.length - 1 ? warmCore : coldCore;
         nodeColor.copy(base).lerp(activeCore, Math.max(0, Math.min(1, activation)) * 0.72 + (isSelected ? 0.25 : 0));
         nodeColorAttribute.setXYZ(index, nodeColor.r, nodeColor.g, nodeColor.b);
         nodeEnergyAttribute.setX(index, Math.max(0, Math.min(1, activation)));
-        nodeSizeAttribute.setX(index, (node.layer === 0 || node.layer === NETWORK_SIZES.length - 1 ? 6.3 : 4.3) + activation * 1.25 + (isSelected ? 2.0 : 0));
+        nodeSizeAttribute.setX(index, (node.layer === 0 || node.layer === NETWORK_SIZES.length - 1 ? 6.3 : 4.3) + Math.max(0, activation) * 1.25 + (isSelected ? 2.0 : 0));
       });
 
       edges.forEach((edge, index) => {
         const weight = data.weights[edge.layer]?.[edge.target]?.[edge.source] ?? 0;
-        const sourceActivation = data.activations[edge.layer]?.[edge.source] ?? 0;
+        const sourceActivation = Math.abs(data.activations[edge.layer]?.[edge.source] ?? 0);
         const targetSelected = activeSelection === ((edge.layer + 1) + ':' + edge.target);
         const sourceSelected = activeSelection === (edge.layer + ':' + edge.source);
         const selectedBoost = targetSelected || sourceSelected ? 0.35 : 0;
