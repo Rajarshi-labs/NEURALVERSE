@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import {
+  makeCubeEdges,
+  makeHypercubeEdges,
+  makeHypercubeVertices,
+  project4D,
+  rotate4D,
+} from './TesseractWorld';
+
+describe('four-dimensional spacetime geometry', () => {
+  it('creates the 16 vertices and 32 edges of a tesseract', () => {
+    const vertices = makeHypercubeVertices();
+    const edges = makeHypercubeEdges();
+    expect(vertices).toHaveLength(16);
+    expect(edges).toHaveLength(32);
+    expect(vertices.every((point) => point.length === 4 && point.every((v) => Math.abs(v) === 1))).toBe(true);
+    expect(edges.every(([a, b]) => {
+      const difference = a ^ b;
+      return (difference & (difference - 1)) === 0;
+    })).toBe(true);
+  });
+
+  it('creates twelve edges for every three-dimensional time slice', () => {
+    expect(makeCubeEdges()).toHaveLength(12);
+  });
+
+  it('preserves four-dimensional length under XY/XW/YW/ZW rotations', () => {
+    const point = [0.25, -0.7, 0.8, -0.1];
+    const rotated = rotate4D(point, 1.25, 0.3, 0.4, 0.5);
+    const before = point.reduce((sum, value) => sum + value * value, 0);
+    const after = rotated.reduce((sum, value) => sum + value * value, 0);
+    expect(after).toBeCloseTo(before, 10);
+  });
+
+  it('projects rotated 4D points into finite 3D coordinates', () => {
+    const point = rotate4D([1, -1, 1, 1], 2.1, 0.8, 0.4, 0.2);
+    const projected = project4D(point, 2.4);
+    expect(Number.isFinite(projected.x)).toBe(true);
+    expect(Number.isFinite(projected.y)).toBe(true);
+    expect(Number.isFinite(projected.z)).toBe(true);
+  });
+});
