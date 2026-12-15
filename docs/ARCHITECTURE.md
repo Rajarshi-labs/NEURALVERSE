@@ -29,14 +29,14 @@ Dedicated training Worker
 MLP forward pass / loss / backpropagation
           |
           v
-Snapshot { weights, biases, activations, loss, accuracy, epoch }
+Snapshot { weights, biases, preActivations, activations, loss, accuracy, epoch }
           |
           +------> React inspector and metric readouts
           |
-          +------> Three.js neuron and connection materials
+          +------> Three.js neurons, weighted edges and travelling signal markers
 ```
 
-The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations or loss values.
+The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations or loss values. Connection signal intensity is derived from the source neuron's activation and that edge's weight. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. The camera focuses the selected node; orbit, pan and zoom provide spatial navigation.
 
 ## Model definition
 
