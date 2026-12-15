@@ -12,7 +12,7 @@ NEURALVERSE is an experimental WebGL platform for exploring artificial intellige
 - Separate entry points for Real Intelligence and Artificial Universe.
 - Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
 - A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
-- Hidden layers are distributed through real 3D spherical volumes rather than flat planes.
+- Hidden layers are distributed through 3D spherical volumes rather than flat planes.
 - Weighted connections are fine 3D axon filaments with surface lighting. The overview shows the strongest three actual incoming weights per neuron; selecting a neuron reveals its full connected paths and branching morphology.
 - Forward signal pulses follow active weighted paths; reverse amber pulses show measured gradients while training.
 - Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, full-batch backpropagation and Adam optimization, trained in a dedicated Web Worker.

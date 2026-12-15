@@ -4,10 +4,10 @@ This record separates automated code validation from visual testing on physical 
 
 ## Verified in GitHub Actions
 
-- Commit [139b628](https://github.com/Rajarshi-labs/NEURALVERSE/commit/139b6287bf5d5a26ee9ddbbb26cc53f8c73e3c64) passed the CI workflow: dependency installation, strict TypeScript checking, all unit tests and the production Vite build.
+- Commit [bbe675f](https://github.com/Rajarshi-labs/NEURALVERSE/commit/bbe675f533f9ed4db67a74010dd5a1ca1a82bf33) passed the CI workflow: dependency installation, strict TypeScript checking, all unit tests and the production Vite build.
 - The deterministic 2–32–32–32–1 model test trains all four XOR examples to 100% classification accuracy with full-batch Adam after 1,000 epochs and checks post-update loss below 0.001.
 - A worker regression test starts training, sends pause, waits 600 ms and verifies that no further snapshot or epoch is published after the pause acknowledgement.
-- The renderer uses 3D spherical layer placement, merged axon tube geometry, model-derived strongest-three overview paths, selected-node connectivity, custom shaders, fly controls and live forward/gradient bindings.
+- The renderer uses 3D spherical-volume layer placement, merged axon tube geometry, model-derived strongest-three overview paths, selected-node connectivity, custom shaders, fly controls and live forward/gradient bindings.
 
 ## Not verified on physical hardware
 
