@@ -12,7 +12,7 @@ type Edge = [number, number];
 const bit = (value: number, axis: number) => (value >> axis) & 1;
 const sign = (value: number, axis: number) => (bit(value, axis) ? 1 : -1);
 
-function makeHypercubeVertices(): number[][] {
+export function makeHypercubeVertices(): number[][] {
   return Array.from({ length: 16 }, (_, index) => [
     sign(index, 0),
     sign(index, 1),
@@ -21,7 +21,7 @@ function makeHypercubeVertices(): number[][] {
   ]);
 }
 
-function makeHypercubeEdges(): Edge[] {
+export function makeHypercubeEdges(): Edge[] {
   const edges: Edge[] = [];
   for (let a = 0; a < 16; a += 1) {
     for (let b = a + 1; b < 16; b += 1) {
@@ -32,7 +32,7 @@ function makeHypercubeEdges(): Edge[] {
   return edges;
 }
 
-function makeCubeVertices(w: number): number[][] {
+export function makeCubeVertices(w: number): number[][] {
   return Array.from({ length: 8 }, (_, index) => [
     sign(index, 0),
     sign(index, 1),
@@ -41,7 +41,7 @@ function makeCubeVertices(w: number): number[][] {
   ]);
 }
 
-function makeCubeEdges(): Edge[] {
+export function makeCubeEdges(): Edge[] {
   const edges: Edge[] = [];
   for (let a = 0; a < 8; a += 1) {
     for (let b = a + 1; b < 8; b += 1) {
@@ -63,7 +63,7 @@ function rotatePlane(point: number[], a: number, b: number, angle: number): numb
   return output;
 }
 
-function rotate4D(
+export function rotate4D(
   point: number[],
   time: number,
   activation: number,
@@ -80,7 +80,7 @@ function rotate4D(
   return output;
 }
 
-function project4D(point: number[], scale: number): THREE.Vector3 {
+export function project4D(point: number[], scale: number): THREE.Vector3 {
   const eyeW = 4.4;
   const denominator = Math.max(0.72, eyeW - point[3]);
   const perspective = eyeW / denominator;
@@ -135,14 +135,13 @@ export class TesseractWorld {
   private readonly starfield: THREE.Points;
   private readonly sliceCount = 19;
   private readonly temporalDepth = 6.2;
-  private readonly centralEdgeColors: THREE.Color[] = [];
-  private readonly temporalEdgeColors: THREE.Color[] = [];
   private readonly color = new THREE.Color();
   private readonly cold = new THREE.Color(0x71b4c7);
   private readonly warm = new THREE.Color(0xd2a16b);
   private readonly white = new THREE.Color(0xe3e8e5);
   private readonly dark = new THREE.Color(0x233b4b);
   private readonly sliceValue: number[] = [];
+  private readonly sliceBaseVertices: number[][][] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
@@ -167,7 +166,6 @@ export class TesseractWorld {
       const isWEdge = (a ^ b) === 8;
       this.color.copy(isWEdge ? this.warm : this.cold);
       this.centralEdges.setColorAt(index, this.color);
-      this.centralEdgeColors.push(this.color.clone());
     });
     this.scene.add(this.centralEdges);
 
@@ -195,10 +193,10 @@ export class TesseractWorld {
     for (let slice = 0; slice < this.sliceCount; slice += 1) {
       const value = (slice / (this.sliceCount - 1)) * 2 - 1;
       this.sliceValue.push(value);
+      this.sliceBaseVertices.push(makeCubeVertices(value));
       const temporalHue = new THREE.Color().setHSL(0.53 + value * 0.07, 0.46, 0.58);
       for (let edge = 0; edge < this.cubeEdges.length; edge += 1) {
         this.temporalEdges.setColorAt(slice * this.cubeEdges.length + edge, temporalHue);
-        this.temporalEdgeColors.push(temporalHue.clone());
       }
     }
     this.scene.add(this.temporalEdges);
@@ -250,7 +248,7 @@ export class TesseractWorld {
     this.controls.rollSpeed = 0.045;
     this.controls.dragToLook = true;
     this.controls.autoForward = false;
-    this.controls.enabled = true;
+    this.controls.enabled = false;
   }
 
   update(elapsed: number, timeSlice: number, metrics: TesseractMetrics) {
@@ -279,7 +277,7 @@ export class TesseractWorld {
 
     for (let slice = 0; slice < this.sliceCount; slice += 1) {
       const w = this.sliceValue[slice];
-      const baseVertices = makeCubeVertices(w);
+      const baseVertices = this.sliceBaseVertices[slice];
       const zOffset = (slice - (this.sliceCount - 1) / 2) * this.temporalDepth;
       const distanceFromSelected = Math.abs(w - timeSlice);
       const emphasis = Math.exp(-distanceFromSelected * 2.35);
