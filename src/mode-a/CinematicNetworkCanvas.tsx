@@ -304,6 +304,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     const somaColor = new THREE.Color();
     const neutralSoma = new THREE.Color(0x73979a);
     const outputSoma = new THREE.Color(0xc39a69);
+    const activeSoma = new THREE.Color(0xe4e8df);
     nodes.forEach((node, index) => {
       somaDummy.position.copy(node.position);
       somaDummy.scale.setScalar(1);
@@ -607,7 +608,6 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     observer.observe(host);
 
     const lineColor = new THREE.Color();
-    const branchColor = new THREE.Color(0x54777a);
     const signalPosition = new THREE.Vector3();
     const gradientPosition = new THREE.Vector3();
     let raf = 0;
@@ -659,7 +659,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
         const normalized = Math.max(0, Math.min(1, activation));
         const selectedNode = activeSelection === (node.layer + ':' + node.neuron);
         const base = node.layer === NETWORK_SIZES.length - 1 ? outputSoma : neutralSoma;
-        somaColor.copy(base).lerp(new THREE.Color(0xe4e8df), normalized * 0.48 + (selectedNode ? 0.25 : 0));
+        somaColor.copy(base).lerp(activeSoma, normalized * 0.48 + (selectedNode ? 0.25 : 0));
         if (somaColorAttribute) somaMesh.setColorAt(index, somaColor);
         const pulse = 1 + normalized * 0.13 + (selectedNode ? 0.22 : 0);
         somaDummy.position.copy(node.position);
@@ -682,7 +682,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       edges.forEach((edge, index) => {
         const weight = data.weights[edge.layer]?.[edge.target]?.[edge.source] ?? 0;
         const sourceActivation = data.activations[edge.layer]?.[edge.source] ?? 0;
-        const forwardStrength = Math.min(1, Math.abs(weight * sourceActivation) * 1.35);
+        const forwardStrength = Math.min(1, Math.abs(weight * sourceActivation) * 3.2);
         const isConnectedToSelection =
           activeSelection === ((edge.layer + 1) + ':' + edge.target) ||
           activeSelection === (edge.layer + ':' + edge.source);
@@ -710,8 +710,8 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
         const backLocal = backScaled - backSegment;
         gradientPosition.copy(edge.path[backSegment]).lerp(edge.path[backSegment + 1], backLocal);
         gradientPositionAttribute.setXYZ(index, gradientPosition.x, gradientPosition.y, gradientPosition.z);
-        const gradientStrength = isTraining ? Math.min(1, Math.abs(gradient) * 5.5) : 0;
-        gradientEnergyAttribute.setX(index, gradientStrength > 0.08 ? gradientStrength : 0);
+        const gradientStrength = isTraining ? Math.min(1, Math.abs(gradient) * 18) : 0;
+        gradientEnergyAttribute.setX(index, gradientStrength > 0.06 ? gradientStrength : 0);
       });
 
       branchEnergyAttribute.needsUpdate = true;
