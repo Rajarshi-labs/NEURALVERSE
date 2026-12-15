@@ -89,7 +89,7 @@ export default function ModeA({ onBack, onImmersive }: { onBack: () => void; onI
 
   return (
     <main className="nv-lab">
-      <CinematicNetworkCanvas snapshot={snapshot} onSelect={selectNode} selected={selected} />
+      <CinematicNetworkCanvas snapshot={snapshot} onSelect={selectNode} selected={selected} running={running} />
       <div className="nv-vignette" />
 
       <header className="nv-cinema-top">
@@ -99,7 +99,7 @@ export default function ModeA({ onBack, onImmersive }: { onBack: () => void; onI
         <div className="nv-cinema-id">REAL INTELLIGENCE <i /> FIELD 001</div>
         <div className="nv-cinema-right">
           <span className={'nv-state ' + (running ? 'is-learning' : '')}>
-            <i />{running ? 'TRAINING LIVE' : workerReady ? 'MODEL ONLINE' : 'INITIALISING'}
+            <i />{running ? 'TRAINING LIVE' : workerReady ? 'PAUSED' : 'INITIALISING'}
           </span>
           <button className="nv-icon-button" onClick={onImmersive} aria-label="Toggle fullscreen"><Maximize2 size={15} /></button>
         </div>
