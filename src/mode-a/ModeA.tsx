@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, Maximize2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import NeuralNetworkCanvas from './NeuralNetworkCanvas';
 import { MLP, XOR_SAMPLES, type NetworkSnapshot } from '../engine/mlp';
 import './ModeA.css';
