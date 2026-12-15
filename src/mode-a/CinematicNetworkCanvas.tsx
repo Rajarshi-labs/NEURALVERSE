@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NETWORK_SIZES, type NetworkSnapshot } from '../engine/mlp';
 
 type Props = {
@@ -151,6 +152,39 @@ const axonFragment = [
   '  float haze = exp(-max(0.0, vDepth - 7.0) * 0.012);',
   '  float alpha = (0.018 + vEnergy * 0.105) * haze;',
   '  vec3 tone = vColor * (0.26 + vEnergy * 1.05);',
+  '  gl_FragColor = vec4(tone, alpha);',
+  '}',
+].join('\n');
+
+const axonTubeVertex = [
+  'attribute vec3 color;',
+  'attribute float aEnergy;',
+  'varying vec3 vColor;',
+  'varying float vEnergy;',
+  'varying float vDepth;',
+  'varying float vLight;',
+  'void main() {',
+  '  vColor = color;',
+  '  vEnergy = aEnergy;',
+  '  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);',
+  '  vec3 n = normalize(normalMatrix * normal);',
+  '  vLight = 0.38 + 0.62 * abs(dot(n, normalize(vec3(0.35, 0.55, 0.76))));',
+  '  vDepth = -mvPosition.z;',
+  '  gl_Position = projectionMatrix * mvPosition;',
+  '}',
+].join('\n');
+
+const axonTubeFragment = [
+  'uniform float uTime;',
+  'varying vec3 vColor;',
+  'varying float vEnergy;',
+  'varying float vDepth;',
+  'varying float vLight;',
+  'void main() {',
+  '  float haze = exp(-max(0.0, vDepth - 8.0) * 0.012);',
+  '  float travelling = 0.94 + 0.06 * sin(uTime * 1.1 + vDepth * 0.17);',
+  '  float alpha = (0.055 + vEnergy * 0.24) * haze;',
+  '  vec3 tone = vColor * (0.32 + vEnergy * 1.2) * vLight * travelling;',
   '  gl_FragColor = vec4(tone, alpha);',
   '}',
 ].join('\n');
@@ -369,38 +403,40 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     dendrites.frustumCulled = false;
     scene.add(dendrites);
 
-    const lineVertexCount = edges.length * PATH_SEGMENTS * 2;
-    const linePositions = new Float32Array(lineVertexCount * 3);
-    const lineColors = new Float32Array(lineVertexCount * 3);
-    const lineEnergy = new Float32Array(lineVertexCount);
     const positive = new THREE.Color(0x73aeb2);
     const negative = new THREE.Color(0xb88a5e);
-    edges.forEach((edge, edgeIndex) => {
-      const firstVertex = edgeIndex * PATH_SEGMENTS * 2;
-      for (let segment = 0; segment < PATH_SEGMENTS; segment += 1) {
-        const a = edge.path[segment];
-        const b = edge.path[segment + 1];
-        const vertex = firstVertex + segment * 2;
-        linePositions.set([a.x, a.y, a.z, b.x, b.y, b.z], vertex * 3);
-      }
+    const tubeParts: THREE.BufferGeometry[] = [];
+    const edgeTubeRanges: { firstVertex: number; vertexCount: number }[] = [];
+    let tubeVertexOffset = 0;
+    edges.forEach((edge) => {
+      const curve = new THREE.CatmullRomCurve3(edge.path);
+      const tube = new THREE.TubeGeometry(curve, PATH_SEGMENTS, 0.024, 3, false);
+      const vertexCount = tube.attributes.position.count;
+      const colors = new Float32Array(vertexCount * 3);
+      const energies = new Float32Array(vertexCount);
       const initialWeight = snapshot.weights[edge.layer]?.[edge.target]?.[edge.source] ?? 0;
       const initialColor = initialWeight >= 0 ? positive : negative;
-      for (let vertex = firstVertex; vertex < firstVertex + PATH_SEGMENTS * 2; vertex += 1) {
-        lineColors.set([initialColor.r, initialColor.g, initialColor.b], vertex * 3);
+      for (let vertex = 0; vertex < vertexCount; vertex += 1) {
+        colors.set([initialColor.r, initialColor.g, initialColor.b], vertex * 3);
       }
+      tube.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      tube.setAttribute('aEnergy', new THREE.BufferAttribute(energies, 1));
+      tubeParts.push(tube);
+      edgeTubeRanges.push({ firstVertex: tubeVertexOffset, vertexCount });
+      tubeVertexOffset += vertexCount;
     });
-    const lineGeometry = new THREE.BufferGeometry();
-    lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-    lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
-    lineGeometry.setAttribute('aEnergy', new THREE.BufferAttribute(lineEnergy, 1));
-    const lineMaterial = new THREE.ShaderMaterial({
-      vertexShader: axonVertex,
-      fragmentShader: axonFragment,
+    const axonGeometry = mergeGeometries(tubeParts, false);
+    tubeParts.forEach((geometry) => geometry.dispose());
+    if (!axonGeometry) throw new Error('Unable to merge the neural axon geometry');
+    const axonMaterial = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: axonTubeVertex,
+      fragmentShader: axonTubeFragment,
       transparent: true,
       depthWrite: false,
       blending: THREE.NormalBlending,
     });
-    const axons = new THREE.LineSegments(lineGeometry, lineMaterial);
+    const axons = new THREE.Mesh(axonGeometry, axonMaterial);
     axons.frustumCulled = false;
     scene.add(axons);
 
@@ -644,8 +680,8 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       const isTraining = runningRef.current;
       const somaColorAttribute = somaMesh.instanceColor;
       const somaMatrixAttribute = somaMesh.instanceMatrix;
-      const energyAttribute = lineGeometry.getAttribute('aEnergy') as THREE.BufferAttribute;
-      const colorAttribute = lineGeometry.getAttribute('color') as THREE.BufferAttribute;
+      const energyAttribute = axonGeometry.getAttribute('aEnergy') as THREE.BufferAttribute;
+      const colorAttribute = axonGeometry.getAttribute('color') as THREE.BufferAttribute;
       const branchEnergyAttribute = branchGeometry.getAttribute('aEnergy') as THREE.BufferAttribute;
       const signalPositionAttribute = signalGeometry.getAttribute('position') as THREE.BufferAttribute;
       const signalEnergyAttribute = signalGeometry.getAttribute('aEnergy') as THREE.BufferAttribute;
@@ -688,8 +724,8 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
           activeSelection === (edge.layer + ':' + edge.source);
         const displayEnergy = Math.min(1, forwardStrength + (isConnectedToSelection ? 0.22 : 0));
         lineColor.copy(weight >= 0 ? positive : negative);
-        const firstVertex = index * PATH_SEGMENTS * 2;
-        for (let vertex = firstVertex; vertex < firstVertex + PATH_SEGMENTS * 2; vertex += 1) {
+        const range = edgeTubeRanges[index];
+        for (let vertex = range.firstVertex; vertex < range.firstVertex + range.vertexCount; vertex += 1) {
           colorAttribute.setXYZ(vertex, lineColor.r, lineColor.g, lineColor.b);
           energyAttribute.setX(vertex, displayEnergy);
         }
@@ -723,6 +759,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       gradientPositionAttribute.needsUpdate = true;
       gradientEnergyAttribute.needsUpdate = true;
       film.uniforms.uTime.value = now * 0.001;
+      axonMaterial.uniforms.uTime.value = now * 0.001;
       dust.rotation.y = now * 0.0000015;
       composer.render();
     };
@@ -744,8 +781,8 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       somaRings.dispose();
       branchGeometry.dispose();
       branchMaterial.dispose();
-      lineGeometry.dispose();
-      lineMaterial.dispose();
+      axonGeometry.dispose();
+      axonMaterial.dispose();
       signalGeometry.dispose();
       signalMaterial.dispose();
       gradientGeometry.dispose();
