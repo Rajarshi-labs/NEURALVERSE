@@ -115,13 +115,11 @@ export class TesseractWorld {
   private readonly cubeVertices = Array.from({ length: 8 }, (_, index) => index);
   private readonly cubeEdges = makeCubeEdges();
   private readonly dummy = new THREE.Object3D();
-  private readonly start = new THREE.Vector3();
-  private readonly end = new THREE.Vector3();
   private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 7, 1, false);
   private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.055, 1);
   private readonly edgeMaterial = new THREE.MeshBasicMaterial({
     color: 0xffffff,
-    vertexColors: true,
+    vertexColors: false,
     toneMapped: false,
   });
   private readonly vertexMaterial = new THREE.MeshBasicMaterial({
@@ -138,7 +136,6 @@ export class TesseractWorld {
   private readonly color = new THREE.Color();
   private readonly cold = new THREE.Color(0x71b4c7);
   private readonly warm = new THREE.Color(0xd2a16b);
-  private readonly white = new THREE.Color(0xe3e8e5);
   private readonly dark = new THREE.Color(0x233b4b);
   private readonly sliceValue: number[] = [];
   private readonly sliceBaseVertices: number[][][] = [];
