@@ -48,11 +48,15 @@ export class MLP {
   }
 
   private initializeParameters() {
-    const weight = () => (this.random() - 0.5) * 1.2;
-    this.weights = this.sizes.slice(1).map((size, layer) =>
-      Array.from({ length: size }, () => Array.from({ length: this.sizes[layer] }, weight)),
-    );
-    this.biases = this.sizes.slice(1).map((size) => Array.from({ length: size }, () => weight() * 0.25));
+    // Xavier uniform keeps the wider, deeper network away from saturated hidden units.
+    this.weights = this.sizes.slice(1).map((size, layer) => {
+      const fanIn = this.sizes[layer];
+      const limit = Math.sqrt(6 / (fanIn + size));
+      return Array.from({ length: size }, () =>
+        Array.from({ length: fanIn }, () => (this.random() * 2 - 1) * limit),
+      );
+    });
+    this.biases = this.sizes.slice(1).map((size) => Array.from({ length: size }, () => 0));
   }
 
   subscribe(listener: (snapshot: NetworkSnapshot) => void) {
@@ -99,7 +103,8 @@ export class MLP {
         neuronWeights.reduce((sum, weight, i) => sum + weight * previous[i], this.biases[l][j]),
       );
       preActivations.push(zValues);
-      layers.push(zValues.map(sigmoid));
+      const isOutputLayer = l === this.weights.length - 1;
+      layers.push(zValues.map((value) => isOutputLayer ? sigmoid(value) : Math.tanh(value)));
     }
     this.preActivations = preActivations;
     return layers;
@@ -138,7 +143,7 @@ export class MLP {
           let propagated = 0;
           for (let k = 0; k < deltas[l + 1].length; k += 1) propagated += this.weights[l + 1][k][j] * deltas[l + 1][k];
           const a = activations[l + 1][j];
-          deltas[l][j] = propagated * a * (1 - a);
+          deltas[l][j] = propagated * (1 - a * a);
         }
       }
 
