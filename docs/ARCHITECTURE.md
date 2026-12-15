@@ -20,7 +20,7 @@ The worlds share routing, design tokens, capability detection, asset lifecycle c
 ## Mode A data flow
 
 ```text
-XOR samples + fixed learning rate (0.8)
+XOR samples + full-batch Adam (learning rate 0.01)
           |
           v
 Dedicated training Worker
@@ -29,14 +29,14 @@ Dedicated training Worker
 MLP forward pass / loss / backpropagation
           |
           v
-Snapshot { weights, biases, preActivations, activations, loss, accuracy, epoch }
+Snapshot { weights, biases, weightGradients, preActivations, activations, loss, accuracy, epoch }
           |
           +------> React inspector and metric readouts
           |
-          +------> Three.js field: 99 neurons, 2,144 weighted paths, live signals, depth particles and filmic post-processing
+          +------> Three.js field: 99 neural units, 2,144 lit axon tubes, branching morphology, forward signals, reverse gradient pulses, depth particles and restrained filmic post-processing
 ```
 
-The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations or loss values. Connection signal intensity is derived from the source neuron's activation and that edge's weight. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. A scripted camera flight introduces the scene, then free-flight controls (WASD, mouse-look, R/F vertical movement) let the user move through it. Clicking a node interrupts flight and moves the camera close to that neuron.
+The snapshot is the source of truth. The visual scene must not synthesize fake weights, activations, gradients or loss values. Forward signal intensity is derived from the source neuron's activation and that edge's weight; reverse signal intensity is derived from the corresponding measured weight gradient. Selecting a neuron opens a contextual trace of its pre-activation (`z`), bias, activation and incoming weights. A scripted camera flight introduces the scene, then free-flight controls (WASD, mouse-look, R/F vertical movement) let the user move through it. Clicking a node interrupts flight and moves the camera close to that neuron.
 
 ## Model definition
 
@@ -45,8 +45,8 @@ The snapshot is the source of truth. The visual scene must not synthesize fake w
 - Hidden activation: tanh; output activation: sigmoid.
 - Loss: binary cross-entropy.
 - Initialization: Xavier uniform weights with zero biases.
-- Optimization: stochastic gradient descent over shuffled examples.
-- Learning rate: fixed at 0.8 for this experiment.
+- Optimization: full-batch backpropagation with Adam (β1 = 0.9, β2 = 0.999).
+- Learning rate: fixed at 0.01 for this experiment.
 - Execution: a dedicated worker; rendering/UI remains on the main thread.
 
 This is an educational, inspectable model, not a claim of frontier AI capability.
@@ -58,6 +58,7 @@ This is an educational, inspectable model, not a claim of frontier AI capability
 - Mode-independent infrastructure belongs in `engine/**` or `components/**`.
 - Keep WebGL lifecycle ownership inside scene components. Always dispose geometries, materials, renderers, observers, listeners and animation frames on unmount.
 - Keep expensive training and future data processing off the UI thread.
+- The training worker uses a run token and an acknowledged pause/reset path. Once the pause acknowledgement is posted, no older scheduled callback can perform another optimizer step.
 
 ## Future backend seam
 

@@ -6,11 +6,13 @@
 - [x] Immersive/fullscreen entry and exit.
 - [x] WebGL 2 landing field.
 - [x] Full-screen spatial 3D neural workspace.
-- [x] Actual XOR MLP and worker-based training.
+- [x] Actual XOR MLP with full-batch Adam optimization and worker-based training.
 - [x] Scripted cinematic camera introduction, free-flight controls and node focus/selection.
 - [x] Model-driven synaptic signals and neuron computation trace (z, bias, signed activation, incoming weights).
 - [x] 2–32–32–32–1 model with tanh hidden layers and Xavier initialization.
-- [x] Cinematic post-processing: bloom, atmospheric particles, vignette and restrained film grain.
+- [x] Cinematic post-processing: high-threshold bloom, atmospheric particles, vignette and restrained film grain.
+- [x] Weighted 3D axon filaments with model-driven forward pulses and gradient-driven reverse pulses.
+- [x] Worker pause/reset run-token handling and automated pause regression test.
 - [x] Minimal live HUD with input sample, train/pause/reset and live metrics.
 - [x] Responsive layouts and reduced-motion handling.
 - [x] Documentation and CI workflow.
@@ -19,7 +21,7 @@
 
 ## 0.2.0 — Mode A hardening
 
-- [ ] Browser E2E tests for scene controls and worker lifecycle.
+- [ ] Browser E2E tests for scene controls and WebGL worker lifecycle.
 - [ ] Context-loss and context-restoration UI.
 - [ ] GPU capability report surfaced in diagnostics.
 - [ ] Model export/import and deterministic experiment presets.

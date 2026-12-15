@@ -12,10 +12,12 @@ NEURALVERSE is an experimental WebGL platform for exploring artificial intellige
 - Separate entry points for Real Intelligence and Artificial Universe.
 - Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
 - A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
-- Live signal markers and connection colors driven by actual weights and source activations.
-- Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, backpropagation and shuffled samples, trained in a dedicated Web Worker.
+- Weighted connections rendered as fine 3D axon filaments with surface lighting; their color and signal energy are driven by actual weights and source activations.
+- Forward signal pulses follow active weighted paths; reverse amber pulses show measured gradients while training.
+- Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, full-batch backpropagation and Adam optimization, trained in a dedicated Web Worker.
 - Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
 - Minimal live HUD with XOR input selection, train/pause/reset and live epoch, loss, accuracy and output.
+- Pause is worker-acknowledged: after the pause acknowledgement, the worker cannot advance or publish another training epoch.
 - Reduced-motion support, mobile layout, WebGL initialization fallback and resource cleanup.
 - Separate docs for architecture, graphics decisions and the release roadmap.
 
@@ -54,7 +56,7 @@ The GitHub Actions workflow runs type checking, unit tests and a production buil
 
 ### Mode A
 - The opening camera sequence flies through the network; press any movement key or drag to take control early.
-- Use `W A S D` to fly, drag the mouse to look, and `R / F` to move vertically.
+- Use `W A S D` to fly, drag the mouse to look, `R / F` to move vertically, and the scroll wheel to move along the viewing direction.
 - Click a neuron to move the camera toward it and inspect its weighted input (`z`), bias, signed activation and incoming weights.
 - Choose one of the four XOR inputs to change the live forward pass.
 - Start / pause backpropagation training. Reset restores the seeded model.
@@ -93,7 +95,7 @@ This is a Vite static application. Build with `npm run build` and publish the `d
 ## Known limitations in 0.1.0
 
 - The current training model is a 2–32–32–32–1 MLP (99 neurons and 2,144 trainable connections) trained on four XOR samples. It is a real, inspectable neural network, but not a general-purpose deep-learning platform or a large-model training environment.
-- The connection signal animation visualizes source activation multiplied by the corresponding live weight. It is an explanatory view of the forward pass, not a physical simulation of electrons.
+- The forward signal animation visualizes source activation multiplied by the corresponding live weight; reverse amber pulses visualize the measured weight gradients during training. These are explanatory visual encodings of the forward and backward passes, not a physical simulation of electrons.
 - Mode B is a separate coming-soon experience. Its procedural simulation engine has not shipped yet.
 - GitHub Actions validates dependencies, TypeScript, unit tests and the production bundle. A manual browser/GPU compatibility matrix is still required before calling the experience production-ready.
 - GPU performance varies by browser, driver, device thermal state and screen resolution. Quality scaling and compatibility fallbacks are required for a stable public release.
