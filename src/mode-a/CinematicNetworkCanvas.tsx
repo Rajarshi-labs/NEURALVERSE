@@ -46,7 +46,7 @@ function buildNetwork() {
   const sizes = [...NETWORK_SIZES];
   const nodes: NodeMeta[] = [];
   const offsets: number[] = [];
-  const layerX = sizes.map((_, index) => (index - (sizes.length - 1) / 2) * 20);
+  const layerX = sizes.map((_, index) => (index - (sizes.length - 1) / 2) * 17.5);
 
   sizes.forEach((size, layer) => {
     offsets[layer] = nodes.length;
@@ -61,7 +61,7 @@ function buildNetwork() {
         y = 0;
         z = 0;
       } else {
-        const radius = 8.25 * Math.sqrt((neuron + 0.5) / size);
+        const radius = 9.6 * Math.sqrt((neuron + 0.5) / size);
         const angle = neuron * GOLDEN_ANGLE + layer * 0.53;
         y = Math.cos(angle) * radius;
         z = Math.sin(angle) * radius;
@@ -169,10 +169,11 @@ const axonTubeFragment = [
   'varying float vDepth;',
   'varying float vLight;',
   'void main() {',
-  '  float haze = exp(-max(0.0, vDepth - 8.0) * 0.012);',
-  '  float travelling = 0.94 + 0.06 * sin(uTime * 1.1 + vDepth * 0.17);',
-  '  float alpha = (0.055 + vEnergy * 0.24) * haze;',
-  '  vec3 tone = vColor * (0.32 + vEnergy * 1.2) * vLight * travelling;',
+  '  if (vEnergy < 0.045) discard;',
+  '  float haze = exp(-max(0.0, vDepth - 8.0) * 0.008);',
+  '  float travelling = 0.97 + 0.03 * sin(uTime * 0.7 + vDepth * 0.11);',
+  '  float alpha = (0.025 + vEnergy * 0.15) * haze;',
+  '  vec3 tone = vColor * (0.38 + vEnergy * 0.82) * vLight * travelling;',
   '  gl_FragColor = vec4(tone, alpha);',
   '}',
 ].join('\n');
@@ -182,9 +183,10 @@ const branchFragment = [
   'varying float vEnergy;',
   'varying float vDepth;',
   'void main() {',
-  '  float haze = exp(-max(0.0, vDepth - 6.0) * 0.014);',
-  '  float alpha = (0.045 + vEnergy * 0.22) * haze;',
-  '  gl_FragColor = vec4(vColor * (0.32 + vEnergy * 0.82), alpha);',
+  '  if (vEnergy < 0.06) discard;',
+  '  float haze = exp(-max(0.0, vDepth - 6.0) * 0.01);',
+  '  float alpha = (0.025 + vEnergy * 0.18) * haze;',
+  '  gl_FragColor = vec4(vColor * (0.38 + vEnergy * 0.72), alpha);',
   '}',
 ].join('\n');
 
@@ -210,12 +212,12 @@ const signalFragment = [
   'varying float vEnergy;',
   'varying float vDepth;',
   'void main() {',
-  '  if (vEnergy < 0.035) discard;',
+  '  if (vEnergy < 0.12) discard;',
   '  vec2 p = gl_PointCoord - vec2(0.5);',
   '  float d = length(p);',
-  '  float core = 1.0 - smoothstep(0.04, 0.23, d);',
-  '  float halo = 1.0 - smoothstep(0.13, 0.5, d);',
-  '  float alpha = (core * 0.72 + halo * 0.12) * vEnergy * exp(-vDepth * 0.004);',
+  '  float core = 1.0 - smoothstep(0.04, 0.2, d);',
+  '  float halo = 1.0 - smoothstep(0.15, 0.48, d);',
+  '  float alpha = (core * 0.68 + halo * 0.1) * vEnergy * exp(-vDepth * 0.003);',
   '  gl_FragColor = vec4(vColor * (0.28 + vEnergy), alpha);',
   '}',
 ].join('\n');
@@ -289,7 +291,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020609);
     scene.fog = new THREE.FogExp2(0x03090d, 0.0048);
-    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 240);
+    const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 240);
     camera.position.set(-62, 14, 31);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -312,7 +314,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     scene.add(fill);
 
     // Each neuron has a small faceted soma and a fine branching morphology.
-    const somaGeometry = new THREE.IcosahedronGeometry(0.19, 1);
+    const somaGeometry = new THREE.IcosahedronGeometry(0.31, 2);
     const somaMaterial = new THREE.MeshStandardMaterial({
       color: 0x9eb9b7,
       roughness: 0.32,
@@ -338,7 +340,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     scene.add(somaMesh);
 
     // Thin soma rings give each computational unit a readable silhouette.
-    const somaRingGeometry = new THREE.TorusGeometry(0.29, 0.008, 4, 28);
+    const somaRingGeometry = new THREE.TorusGeometry(0.43, 0.009, 4, 32);
     const somaRingMaterial = new THREE.MeshBasicMaterial({
       color: 0x789da0,
       transparent: true,
@@ -398,7 +400,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     let tubeVertexOffset = 0;
     edges.forEach((edge) => {
       const curve = new THREE.CatmullRomCurve3(edge.path);
-      const tube = new THREE.TubeGeometry(curve, PATH_SEGMENTS, 0.024, 3, false);
+      const tube = new THREE.TubeGeometry(curve, PATH_SEGMENTS, 0.033, 5, false);
       const vertexCount = tube.attributes.position.count;
       const colors = new Float32Array(vertexCount * 3);
       const energies = new Float32Array(vertexCount);
@@ -427,6 +429,31 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     const axons = new THREE.Mesh(axonGeometry, axonMaterial);
     axons.frustumCulled = false;
     scene.add(axons);
+
+    // Overview shows the strongest three real inputs per target neuron.
+    // Selecting a neuron expands its complete incoming and outgoing connectivity.
+    const edgesByTarget = new Map<string, number[]>();
+    edges.forEach((edge, index) => {
+      const key = edge.layer + ':' + edge.target;
+      const list = edgesByTarget.get(key) ?? [];
+      list.push(index);
+      edgesByTarget.set(key, list);
+    });
+    const overviewVisible = new Uint8Array(edges.length);
+    const refreshOverview = (data: NetworkSnapshot) => {
+      overviewVisible.fill(0);
+      edgesByTarget.forEach((indices) => {
+        const strongest = [...indices].sort((a, b) => {
+          const edgeA = edges[a];
+          const edgeB = edges[b];
+          const wa = Math.abs(data.weights[edgeA.layer]?.[edgeA.target]?.[edgeA.source] ?? 0);
+          const wb = Math.abs(data.weights[edgeB.layer]?.[edgeB.target]?.[edgeB.source] ?? 0);
+          return wb - wa;
+        });
+        strongest.slice(0, 3).forEach((index) => { overviewVisible[index] = 1; });
+      });
+    };
+    refreshOverview(snapshot);
 
     // Forward pulses exist only where the live activation × weight product is meaningful.
     const signalPositions = new Float32Array(edges.length * 3);
@@ -509,7 +536,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     // Each hidden layer is framed by a quiet field boundary, not a glowing UI ring.
     const layerRings: THREE.Mesh[] = [];
     for (let layer = 1; layer < layerX.length - 1; layer += 1) {
-      [8.9, 10.1].forEach((radius, ringIndex) => {
+      [10.1, 11.2].forEach((radius, ringIndex) => {
         const geometry = new THREE.TorusGeometry(radius, ringIndex === 0 ? 0.012 : 0.006, 4, 220);
         const material = new THREE.MeshBasicMaterial({
           color: ringIndex === 0 ? 0x527477 : 0x334e53,
@@ -537,7 +564,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     composer.addPass(new OutputPass());
 
     const controls = new FlyControls(camera, renderer.domElement);
-    controls.movementSpeed = 19;
+    controls.movementSpeed = 17;
     controls.rollSpeed = 0.055;
     controls.dragToLook = true;
     controls.autoForward = false;
@@ -551,7 +578,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       new THREE.Vector3(0, 4, 14),
       new THREE.Vector3(22, -2, 17),
       new THREE.Vector3(42, 9, 24),
-      new THREE.Vector3(0, 3, 70),
+      new THREE.Vector3(0, 11, 51),
     ]);
     const lookPath = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-52, 0, 0),
@@ -563,7 +590,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       new THREE.Vector3(0, 0, 0),
     ]);
     const introStart = performance.now();
-    const introDuration = 15800;
+    const introDuration = 14200;
     let introPlaying = true;
     let focusTarget: THREE.Vector3 | null = null;
     let focusPosition: THREE.Vector3 | null = null;
@@ -605,7 +632,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       onSelect(node.layer, node.neuron);
       focusTarget = node.position.clone();
       const direction = camera.position.clone().sub(node.position).normalize();
-      focusPosition = node.position.clone().addScaledVector(direction, 3.8);
+      focusPosition = node.position.clone().addScaledVector(direction, 5.4);
       controls.enabled = false;
     };
 
@@ -635,6 +662,8 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
     const signalPosition = new THREE.Vector3();
     const gradientPosition = new THREE.Vector3();
     let raf = 0;
+    let lastSnapshot: NetworkSnapshot | null = null;
+    let lastSelection: string | null = null;
 
     const animate = (now: number) => {
       raf = requestAnimationFrame(animate);
@@ -666,6 +695,11 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       const data = snapshotRef.current;
       const activeSelection = selectedRef.current;
       const isTraining = runningRef.current;
+      if (data !== lastSnapshot || activeSelection !== lastSelection) {
+        refreshOverview(data);
+        lastSnapshot = data;
+        lastSelection = activeSelection;
+      }
       const somaColorAttribute = somaMesh.instanceColor;
       const somaMatrixAttribute = somaMesh.instanceMatrix;
       const energyAttribute = axonGeometry.getAttribute('aEnergy') as THREE.BufferAttribute;
@@ -695,9 +729,11 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
       if (somaColorAttribute) somaColorAttribute.needsUpdate = true;
 
       branchMeta.forEach((branch) => {
-        const raw = data.activations[nodes[branch.node].layer]?.[nodes[branch.node].neuron] ?? 0;
-        const activation = nodes[branch.node].layer === 0 ? raw : (raw + 1) * 0.5;
-        const intensity = Math.max(0, Math.min(1, activation));
+        const node = nodes[branch.node];
+        const raw = data.activations[node.layer]?.[node.neuron] ?? 0;
+        const activation = node.layer === 0 || node.layer === NETWORK_SIZES.length - 1 ? raw : (raw + 1) * 0.5;
+        const isFocused = activeSelection === (node.layer + ':' + node.neuron);
+        const intensity = isFocused ? Math.max(0, Math.min(1, activation)) : 0;
         for (let vertex = branch.firstVertex; vertex < branch.firstVertex + branch.vertexCount; vertex += 1) {
           branchEnergyAttribute.setX(vertex, intensity);
         }
@@ -710,7 +746,10 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
         const isConnectedToSelection =
           activeSelection === ((edge.layer + 1) + ':' + edge.target) ||
           activeSelection === (edge.layer + ':' + edge.source);
-        const displayEnergy = Math.min(1, forwardStrength + (isConnectedToSelection ? 0.22 : 0));
+        const isVisiblePath = overviewVisible[index] === 1 || isConnectedToSelection;
+        const displayEnergy = isVisiblePath
+          ? Math.min(1, 0.16 + Math.abs(weight) * 0.42 + sourceActivation * 0.3 + (isConnectedToSelection ? 0.24 : 0))
+          : 0;
         lineColor.copy(weight >= 0 ? positive : negative);
         const range = edgeTubeRanges[index];
         for (let vertex = range.firstVertex; vertex < range.firstVertex + range.vertexCount; vertex += 1) {
@@ -734,7 +773,7 @@ export default function CinematicNetworkCanvas({ snapshot, onSelect, selected, r
         const backLocal = backScaled - backSegment;
         gradientPosition.copy(edge.path[backSegment]).lerp(edge.path[backSegment + 1], backLocal);
         gradientPositionAttribute.setXYZ(index, gradientPosition.x, gradientPosition.y, gradientPosition.z);
-        const gradientStrength = isTraining ? Math.min(1, Math.abs(gradient) * 18) : 0;
+        const gradientStrength = isTraining && isVisiblePath ? Math.min(1, Math.abs(gradient) * 28) : 0;
         gradientEnergyAttribute.setX(index, gradientStrength > 0.06 ? gradientStrength : 0);
       });
 
