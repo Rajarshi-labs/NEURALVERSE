@@ -215,7 +215,6 @@ export class TesseractWorld {
       temporalEdgeCount,
     );
     this.temporalEdges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.temporalEdges.instanceColor!.setUsage(THREE.DynamicDrawUsage);
 
     for (let slice = 0; slice < this.sliceCount; slice += 1) {
       const value = (slice / (this.sliceCount - 1)) * 2 - 1;
@@ -225,6 +224,11 @@ export class TesseractWorld {
       for (let edge = 0; edge < this.cubeEdges.length; edge += 1) {
         this.temporalEdges.setColorAt(slice * this.cubeEdges.length + edge, temporalHue);
       }
+    }
+    // InstancedMesh creates instanceColor lazily on the first setColorAt call.
+    // Only mark the buffer as dynamic after the colours have been initialized.
+    if (this.temporalEdges.instanceColor) {
+      this.temporalEdges.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
     this.scene.add(this.temporalEdges);
 
