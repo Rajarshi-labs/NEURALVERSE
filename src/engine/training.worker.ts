@@ -25,8 +25,7 @@ function publish(snapshot: NetworkSnapshot, force = false) {
 
 function tick() {
   if (!running) return;
-  let snapshot = model.snapshot();
-  for (let i = 0; i < 8; i += 1) snapshot = model.trainEpoch(learningRate);
+  for (let i = 0; i < 8; i += 1) model.trainEpoch(learningRate);
   model.evaluate(currentInput);
   publish(model.snapshot());
   timer = setTimeout(tick, 16);
