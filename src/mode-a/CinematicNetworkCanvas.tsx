@@ -103,6 +103,7 @@ function buildNetwork() {
 }
 
 const lineVertexShader = [
+  'attribute vec3 color;',
   'attribute float aEnergy;',
   'varying vec3 vColor;',
   'varying float vEnergy;',
@@ -131,6 +132,7 @@ const lineFragmentShader = [
 ].join('\n');
 
 const pointVertexShader = [
+  'attribute vec3 color;',
   'attribute float aEnergy;',
   'attribute float aSize;',
   'varying vec3 vColor;',
