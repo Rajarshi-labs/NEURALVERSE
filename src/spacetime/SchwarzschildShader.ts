@@ -231,7 +231,7 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
 
   float photonShell = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.23, 2.0));
   float innerLens = exp(-pow((closestApproach - 3.42 * uMass) / 0.78, 2.0));
-  color += vec3(1.85, 1.18, 0.64) * photonShell * 0.92;
+  color += vec3(1.85, 1.18, 0.64) * max(photonShell, photonGlow * 0.22) * 0.92;
   color += vec3(0.12, 0.28, 0.48) * innerLens * 0.20;
   color += vec3(0.18, 0.30, 0.46) * coronaGlow * 0.035;
 
