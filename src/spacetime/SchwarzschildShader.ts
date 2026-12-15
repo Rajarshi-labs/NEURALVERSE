@@ -149,6 +149,14 @@ vec3 cameraRay(vec2 ndc, float aspect) {
 }
 
 vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
+  // Rays with a large impact parameter barely bend and cannot reach the disk.
+  // Keep their starfield direction and reserve numerical integration for the
+  // strong-lensing region around the hole.
+  float impactParameter = length(cross(rayOrigin, initialDirection));
+  if (impactParameter > OUTER_DISK + 3.5) {
+    return skyColor(initialDirection);
+  }
+
   vec3 position = rayOrigin;
   vec3 direction = normalize(initialDirection);
   float closestApproach = 1e5;
