@@ -242,6 +242,7 @@ export class TesseractWorld {
         );
       }
     }
+    if (this.temporalVertices.instanceColor) this.temporalVertices.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(this.temporalVertices);
 
     // Low-opacity cell membranes give each time slice a real spatial volume.
@@ -440,6 +441,8 @@ export class TesseractWorld {
     this.centralVertices.dispose();
     this.temporalEdges.dispose();
     this.temporalVertices.dispose();
+    this.temporalLinks.geometry.dispose();
+    (this.temporalLinks.material as THREE.Material).dispose();
     this.temporalLinks.dispose();
     this.panelGeometry.dispose();
     this.panelMaterial.dispose();
