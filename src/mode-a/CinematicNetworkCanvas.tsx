@@ -65,7 +65,7 @@ function buildNetwork() {
         const vertical = 1 - (2 * (neuron + 0.5)) / size;
         const radial = Math.sqrt(Math.max(0, 1 - vertical * vertical));
         const angle = neuron * GOLDEN_ANGLE + layer * 0.71;
-        const radius = 8.4;
+        const radius = 8.4 * Math.cbrt((neuron + 0.5) / size);
         y = vertical * radius;
         z = Math.sin(angle) * radial * radius;
         xDrift = Math.cos(angle) * radial * radius * 0.58;
