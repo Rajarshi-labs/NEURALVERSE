@@ -65,10 +65,18 @@ export default function ModeA({ onBack, onImmersive }: { onBack: () => void; onI
 
   const toggleTraining = () => {
     if (!workerReady) return;
-    workerRef.current?.postMessage(running ? { type: 'pause' } : { type: 'start', learningRate: 0.8 });
+    if (running) {
+      // Update the interface immediately; the worker then acknowledges its final epoch.
+      setRunning(false);
+      workerRef.current?.postMessage({ type: 'pause' });
+    } else {
+      setRunning(true);
+      workerRef.current?.postMessage({ type: 'start', learningRate: 0.01 });
+    }
   };
 
   const reset = () => {
+    setRunning(false);
     workerRef.current?.postMessage({ type: 'reset' });
     setSampleIndex(1);
     setSelected(null);
