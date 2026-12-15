@@ -5,12 +5,14 @@
 - [x] App shell and world selection.
 - [x] Immersive/fullscreen entry and exit.
 - [x] WebGL 2 landing field.
-- [x] 3D neural topology visualization.
+- [x] Full-screen spatial 3D neural workspace.
 - [x] Actual XOR MLP and worker-based training.
-- [x] Live metrics, sample selection and neuron inspector.
+- [x] Camera focus, orbit/pan/zoom and node selection.
+- [x] Model-driven connection signals and neuron computation trace (z, bias, activation, incoming weights).
+- [x] Minimal training dock with input sample, learning rate and live metrics.
 - [x] Responsive layouts and reduced-motion handling.
 - [x] Documentation and CI workflow.
-- [ ] Dependency-resolved build and test run on CI.
+- [x] Dependency-resolved build and test run on CI.
 - [ ] Real GPU/browser matrix verification.
 
 ## 0.2.0 — Mode A hardening
@@ -19,8 +21,10 @@
 - [ ] Context-loss and context-restoration UI.
 - [ ] GPU capability report surfaced in diagnostics.
 - [ ] Model export/import and deterministic experiment presets.
-- [ ] More datasets and selectable model topologies.
-- [ ] Activation/gradient inspection and per-weight edge highlighting.
+- [ ] Configurable network topologies and selectable learning experiments.
+- [ ] More datasets beyond XOR, including non-linear and multi-class examples.
+- [ ] Step-by-step forward pass and backpropagation/gradient inspection.
+- [ ] Model export/import and deterministic experiment presets.
 - [ ] Accessibility pass for all controls and overlays.
 
 ## 0.3.0 — Mode B engine foundation
