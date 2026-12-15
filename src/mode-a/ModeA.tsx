@@ -152,7 +152,7 @@ export default function ModeA({ onBack, onImmersive }: { onBack: () => void; onI
             <button onClick={() => setSelected(null)} aria-label="Close neuron trace"><X size={16} /></button>
           </div>
           <div className="nv-inspector-value"><span>ACTIVATION</span><strong>{selectedNode.activation.toFixed(6)}</strong></div>
-          <div className="nv-activation-track"><i style={{ width: (Math.max(0, Math.min(1, selectedNode.activation)) * 100) + '%' }} /></div>
+          <div className="nv-activation-track"><i style={{ width: (Math.max(0, Math.min(1, selectedNode.layer === 0 || selectedNode.layer === 4 ? selectedNode.activation : (selectedNode.activation + 1) * 0.5)) * 100) + '%' }} /></div>
           {selectedNode.weightedInput !== null && (
             <div className="nv-inspector-equation"><span>z = Σ(w × a) + b</span><strong>{selectedNode.weightedInput.toFixed(6)}</strong></div>
           )}
