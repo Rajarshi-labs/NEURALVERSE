@@ -130,7 +130,7 @@ function setCylinderBetween(
 
 export class TesseractWorld {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 360);
+  readonly camera = new THREE.PerspectiveCamera(54, 1, 0.1, 420);
   readonly controls: FlyControls;
 
   private readonly hypercubeVertices = makeHypercubeVertices();
@@ -139,15 +139,22 @@ export class TesseractWorld {
   private readonly cubeEdges = makeCubeEdges();
   private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
-  private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 7, 1, false);
-  private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.055, 1);
-  private readonly edgeMaterial = new THREE.MeshBasicMaterial({
+  private readonly edgeGeometry = new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1, false);
+  private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.072, 2);
+  private readonly edgeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    vertexColors: false,
+    metalness: 0.48,
+    roughness: 0.28,
+    emissive: 0x17394b,
+    emissiveIntensity: 0.72,
     toneMapped: false,
   });
-  private readonly vertexMaterial = new THREE.MeshBasicMaterial({
+  private readonly vertexMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
+    metalness: 0.28,
+    roughness: 0.22,
+    emissive: 0x31586a,
+    emissiveIntensity: 1.05,
     toneMapped: false,
   });
   private readonly centralEdges: THREE.InstancedMesh;
@@ -172,14 +179,14 @@ export class TesseractWorld {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
-    this.scene.fog = new THREE.FogExp2(0x030713, 0.0055);
+    this.scene.fog = new THREE.FogExp2(0x030713, 0.0044);
     this.camera.position.set(0, 1.2, 57);
     this.camera.lookAt(0, 0, 0);
 
     const ambient = new THREE.AmbientLight(0x526a8a, 0.65);
-    const key = new THREE.PointLight(0x7db8c8, 120, 120, 1.8);
+    const key = new THREE.PointLight(0x7db8c8, 72, 150, 1.8);
     key.position.set(-10, 14, 12);
-    const amber = new THREE.PointLight(0xd09a60, 76, 95, 1.6);
+    const amber = new THREE.PointLight(0xd09a60, 42, 120, 1.6);
     amber.position.set(12, -8, -22);
     this.scene.add(ambient, key, amber);
 
@@ -260,7 +267,7 @@ export class TesseractWorld {
       color: 0xffffff,
       vertexColors: true,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.12,
       side: THREE.DoubleSide,
       depthWrite: false,
       toneMapped: false,
@@ -286,7 +293,7 @@ export class TesseractWorld {
     if (this.temporalLinks.instanceColor) this.temporalLinks.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(this.temporalLinks);
 
-    const starCount = 3200;
+    const starCount = 4800;
     const starPositions = new Float32Array(starCount * 3);
     let seed = 9091;
     const random = () => {
@@ -302,9 +309,9 @@ export class TesseractWorld {
     starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     const starMaterial = new THREE.PointsMaterial({
       color: 0x9cb8c8,
-      size: 0.035,
+      size: 0.042,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.42,
       depthWrite: false,
       sizeAttenuation: true,
     });
