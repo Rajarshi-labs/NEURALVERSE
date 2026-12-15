@@ -12,7 +12,8 @@ NEURALVERSE is an experimental WebGL platform for exploring artificial intellige
 - Separate entry points for Real Intelligence and Artificial Universe.
 - Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
 - A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
-- Weighted connections rendered as fine 3D axon filaments with surface lighting; their color and signal energy are driven by actual weights and source activations.
+- Hidden layers are distributed through real 3D spherical volumes rather than flat planes.
+- Weighted connections are fine 3D axon filaments with surface lighting. The overview shows the strongest three actual incoming weights per neuron; selecting a neuron reveals its full connected paths and branching morphology.
 - Forward signal pulses follow active weighted paths; reverse amber pulses show measured gradients while training.
 - Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, full-batch backpropagation and Adam optimization, trained in a dedicated Web Worker.
 - Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
@@ -55,7 +56,7 @@ The GitHub Actions workflow runs type checking, unit tests and a production buil
 - Use **Immersive** to request browser fullscreen. Press Escape to exit.
 
 ### Mode A
-- The opening camera sequence flies through the network; press any movement key or drag to take control early.
+- The opening camera sequence flies through the 3D neural volumes; press any movement key or drag to take control early.
 - Use `W A S D` to fly, drag the mouse to look, `R / F` to move vertically, and the scroll wheel to move along the viewing direction.
 - Click a neuron to move the camera toward it and inspect its weighted input (`z`), bias, signed activation and incoming weights.
 - Choose one of the four XOR inputs to change the live forward pass.

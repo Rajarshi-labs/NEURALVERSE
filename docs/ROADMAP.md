@@ -12,6 +12,7 @@
 - [x] 2–32–32–32–1 model with tanh hidden layers and Xavier initialization.
 - [x] Cinematic post-processing: high-threshold bloom, atmospheric particles, vignette and restrained film grain.
 - [x] Weighted 3D axon filaments with model-driven forward pulses and gradient-driven reverse pulses.
+- [x] Three-dimensional spherical layer volumes and strongest-three overview connectivity, with full local connectivity and dendrites on neuron selection.
 - [x] Worker pause/reset run-token handling and automated pause regression test.
 - [x] Minimal live HUD with input sample, train/pause/reset and live metrics.
 - [x] Responsive layouts and reduced-motion handling.
