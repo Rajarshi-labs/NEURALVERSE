@@ -3,7 +3,7 @@
   position:relative;width:100%;height:100dvh;min-height:580px;overflow:hidden;background:#050811;color:var(--nv-text);isolation:isolate;
   font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
-.nv-lab:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(35,58,111,.22),transparent 45%),linear-gradient(180deg,rgba(4,7,14,.62),transparent 24%,transparent 70%,rgba(4,7,14,.85)}
+.nv-lab:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(35,58,111,.22),transparent 45%),linear-gradient(180deg,rgba(4,7,14,.62),transparent 24%,transparent 70%,rgba(4,7,14,.85))}
 .nv-scene{position:absolute;z-index:1;inset:0;background:radial-gradient(ellipse at center,rgba(15,25,49,.22),transparent 66%)}
 .nv-scene .network-stage{position:absolute;inset:0}
 .nv-scene .network-stage canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
