@@ -1,3 +1,5 @@
+export const NETWORK_SIZES = [2, 32, 32, 32, 1] as const;
+
 export type Sample = { input: [number, number]; target: number; label: string };
 export type NetworkSnapshot = {
   activations: number[][];
@@ -19,14 +21,14 @@ export const XOR_SAMPLES: Sample[] = [
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
 
 export class MLP {
-  readonly sizes = [2, 8, 8, 1];
+  readonly sizes = [...NETWORK_SIZES];
   weights: number[][][] = [];
   biases: number[][] = [];
   epoch = 0;
   loss = 0.693;
   accuracy = 0;
-  activations: number[][] = [[0, 0], Array(8).fill(0), Array(8).fill(0), [0.5]];
-  preActivations: number[][] = [[], Array(8).fill(0), Array(8).fill(0), [0]];
+  activations: number[][] = NETWORK_SIZES.map((size, index) => index === 0 ? Array(size).fill(0) : index === NETWORK_SIZES.length - 1 ? [0.5] : Array(size).fill(0));
+  preActivations: number[][] = NETWORK_SIZES.map((size, index) => index === 0 ? [] : index === NETWORK_SIZES.length - 1 ? [0] : Array(size).fill(0));
   private snapshotListeners = new Set<(snapshot: NetworkSnapshot) => void>();
   private random: () => number;
 
