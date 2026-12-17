@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 
 const root = process.cwd();
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'neuralverse-glsl-'));
+const tick = String.fromCharCode(96);
 
 const threeVertexPreamble = `precision highp float;
 attribute vec3 position;
@@ -17,19 +18,35 @@ uniform mat3 normalMatrix;
 
 function extractNamedShader(file, name) {
   const source = readFileSync(resolve(root, file), 'utf8');
-  const marker = `const ${name} = \\``;
+  const marker = `const ${name} = ${tick}`;
   const start = source.indexOf(marker);
   if (start < 0) throw new Error(`Shader ${name} was not found in ${file}`);
   const contentStart = start + marker.length;
-  const end = source.indexOf('\\`;', contentStart);
+  const end = source.indexOf(`${tick};`, contentStart);
   if (end < 0) throw new Error(`Shader ${name} has no closing template delimiter`);
   return source.slice(contentStart, end);
 }
 
 function extractInlineShaders(file) {
   const source = readFileSync(resolve(root, file), 'utf8');
-  const vertices = [...source.matchAll(/vertexShader:\s*\\`([\\s\\S]*?)\\`/g)].map((match) => match[1]);
-  const fragments = [...source.matchAll(/fragmentShader:\s*\\`([\\s\\S]*?)\\`/g)].map((match) => match[1]);
+  const collect = (label) => {
+    const values = [];
+    const marker = `${label}: ${tick}`;
+    let cursor = 0;
+    while (true) {
+      const start = source.indexOf(marker, cursor);
+      if (start < 0) break;
+      const contentStart = start + marker.length;
+      const end = source.indexOf(tick, contentStart);
+      if (end < 0) throw new Error(`Unterminated inline ${label} shader in ${file}`);
+      values.push(source.slice(contentStart, end));
+      cursor = end + 1;
+    }
+    return values;
+  };
+
+  const vertices = collect('vertexShader');
+  const fragments = collect('fragmentShader');
   if (vertices.length !== fragments.length || vertices.length === 0) {
     throw new Error(`Expected paired inline vertex/fragment shaders in ${file}`);
   }
@@ -96,7 +113,7 @@ const programs = namedPrograms.map((program) => ({
 let failures = 0;
 try {
   for (const [index, program] of programs.entries()) {
-    const versionHeader = program.version === 300 ? '#version 300 es\\n' : '#version 100\\n';
+    const versionHeader = program.version === 300 ? '#version 300 es\n' : '#version 100\n';
     const vertexPath = join(temporaryDirectory, `program-${index}.vert`);
     const fragmentPath = join(temporaryDirectory, `program-${index}.frag`);
     writeFileSync(vertexPath, versionHeader + program.preamble + program.vertex);
@@ -107,11 +124,11 @@ try {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
       });
-      process.stdout.write(`✓ ${program.name}\\n`);
+      process.stdout.write(`✓ ${program.name}\n`);
       if (output.trim()) process.stdout.write(output);
     } catch (error) {
       failures += 1;
-      process.stderr.write(`✗ ${program.name}\\n`);
+      process.stderr.write(`✗ ${program.name}\n`);
       process.stderr.write(error.stdout?.toString() ?? '');
       process.stderr.write(error.stderr?.toString() ?? error.message);
     }
@@ -121,8 +138,8 @@ try {
 }
 
 if (failures > 0) {
-  process.stderr.write(`\\n${failures} GLSL program(s) failed validation.\\n`);
+  process.stderr.write(`\n${failures} GLSL program(s) failed validation.\n`);
   process.exitCode = 1;
 } else {
-  process.stdout.write(`\\nValidated ${programs.length} GLSL program pairs.\\n`);
+  process.stdout.write(`\nValidated ${programs.length} GLSL program pairs.\n`);
 }
