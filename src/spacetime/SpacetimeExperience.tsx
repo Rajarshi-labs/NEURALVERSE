@@ -139,19 +139,19 @@ export default function SpacetimeExperience() {
         tDiffuse: { value: null },
         uOpacity: { value: 0 },
       },
-      vertexShader: \`varying vec2 vUv;
+      vertexShader: `varying vec2 vUv;
 void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}\`,
-      fragmentShader: \`uniform sampler2D tDiffuse;
+}`,
+      fragmentShader: `uniform sampler2D tDiffuse;
 uniform float uOpacity;
 varying vec2 vUv;
 void main() {
   vec4 sceneColor = texture2D(tDiffuse, vUv);
   vec3 spaceBlack = vec3(0.0008, 0.002, 0.006);
   gl_FragColor = vec4(mix(sceneColor.rgb, spaceBlack, clamp(uOpacity, 0.0, 1.0)), sceneColor.a);
-}\`,
+}`,
     });
     composer.addPass(transitionPass);
     composer.addPass(new OutputPass());
