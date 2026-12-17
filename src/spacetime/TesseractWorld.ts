@@ -164,11 +164,12 @@ void main() {
 
   vec3 accumulatedLight = vec3(0.0);
   float transmittance = 1.0;
-  const int VOLUME_STEPS = 9;
+  const int VOLUME_STEPS = 48;
   float stepLength = segmentLength / float(VOLUME_STEPS);
+  float sampleJitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
 
   for (int i = 0; i < VOLUME_STEPS; i++) {
-    float distanceAlongRay = tStart + (float(i) + 0.5) * stepLength;
+    float distanceAlongRay = tStart + (float(i) + sampleJitter) * stepLength;
     vec3 p = rayOrigin + rayDirection * distanceAlongRay;
 
     // Domain-warped fields create layered plasma clouds and filaments.
@@ -193,8 +194,15 @@ void main() {
     sampleColor = mix(sampleColor, cyan, strands * 0.55);
     sampleColor = mix(sampleColor, warm, strands * 0.14 + max(0.0, p.y) * 0.025);
 
-    float sampleAlpha = 1.0 - exp(-density * stepLength * 0.92);
-    accumulatedLight += transmittance * sampleColor * sampleAlpha;
+    // Approximate single scattering through the volume. Density attenuates
+    // the light, while a soft directional term gives the cloud a lit interior.
+    vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
+    float phaseAngle = max(0.0, dot(-rayDirection, lightDirection));
+    float phaseLight = 0.34 + 0.66 * pow(phaseAngle, 2.2);
+    float localLight = 0.46 + 0.54 * max(0.0, dot(normalize(p + vec3(0.15, 0.35, 0.10)), lightDirection));
+    vec3 scattered = sampleColor * phaseLight * localLight;
+    float sampleAlpha = 1.0 - exp(-density * stepLength * 1.18);
+    accumulatedLight += transmittance * scattered * sampleAlpha;
     transmittance *= 1.0 - sampleAlpha;
   }
 
@@ -206,7 +214,7 @@ void main() {
   vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
   float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 36.0);
 
-  vec3 color = accumulatedLight * 2.15;
+  vec3 color = accumulatedLight * 2.65;
   color += vec3(0.018, 0.10, 0.14) * rim * 0.76;
   color += vec3(0.20, 0.40, 0.45) * softRim * 0.52;
   color += vec3(0.62, 0.72, 0.68) * specular * 0.24;
@@ -246,7 +254,7 @@ float noise2(vec2 p) {
 float fbm2(vec2 p) {
   float value = 0.0;
   float amplitude = 0.5;
-  for (int octave = 0; octave < 4; octave++) {
+  for (int octave = 0; octave < 6; octave++) {
     value += noise2(p) * amplitude;
     p *= 2.03;
     amplitude *= 0.48;
@@ -395,7 +403,7 @@ export class TesseractWorld {
 
     // Soft procedural light shafts: transparent cone volumes aimed toward
     // the central geometry. These are a real-time approximation, not fog cards.
-    this.beamGeometry = new THREE.ConeGeometry(5.4, 25, 48, 12, true);
+    this.beamGeometry = new THREE.ConeGeometry(5.4, 25, 128, 24, true);
     const beamSources = [
       { source: new THREE.Vector3(-10, 8, 15), tint: new THREE.Color(0x4b9db8) },
       { source: new THREE.Vector3(11, 5, 10), tint: new THREE.Color(0xb38a62) },
@@ -492,7 +500,7 @@ export class TesseractWorld {
 
     // A 4D hypersphere sliced at fixed w produces a 3D sphere:
     // r(w) = sqrt(R^2 - w^2). The slider controls w in [-1, +1].
-    const unitSphere = new THREE.SphereGeometry(1, 128, 80);
+    const unitSphere = new THREE.SphereGeometry(1, 256, 160);
     this.hypersphereUniforms = {
       uTime: { value: 0 },
       uSlice: { value: 0 },
@@ -626,7 +634,7 @@ export class TesseractWorld {
     this.terminal.add(aperture, apertureGlow, core);
     this.scene.add(this.terminal);
 
-    const starCount = 2200;
+    const starCount = 6200;
     const starPositions = new Float32Array(starCount * 3);
     let seed = 92471;
     const random = () => {
@@ -648,7 +656,7 @@ export class TesseractWorld {
     this.starfield.frustumCulled = false;
     this.scene.add(this.starfield);
 
-    const dustCount = 1100;
+    const dustCount = 3200;
     const dustPositions = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i += 1) {
       const angle = random() * Math.PI * 2;
