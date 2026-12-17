@@ -185,32 +185,102 @@ float noise3(vec3 p) {
 void main() {
   vec3 N = normalize(vViewNormal);
   vec3 V = normalize(vViewPosition);
-  float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.65);
+  float ndv = max(0.0, dot(N, V));
+  float fresnel = pow(1.0 - ndv, 2.35);
   float longitude = atan(vLocalPosition.z, vLocalPosition.x);
   float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
-  float flow = noise3(vLocalPosition * 5.4 + vec3(uEventTime * 3.0, uTime * 0.025, uSlice * 2.0));
-  float micro = noise3(vLocalPosition * 17.0 + vec3(uTime * 0.045, uEventTime * 5.0, 3.7));
-  float phaseA = longitude * 17.0 + latitude * 11.0 - uTime * 0.16 + uEventTime * 2.4 + flow * 5.5;
-  float phaseB = longitude * 31.0 - latitude * 19.0 + uTime * 0.11 + micro * 7.0;
-  float filaments = pow(max(0.0, 0.5 + 0.5 * sin(phaseA)), 5.5);
-  float fineFilaments = pow(max(0.0, 0.5 + 0.5 * sin(phaseB)), 9.0);
-  float structure = smoothstep(0.20, 0.82, flow * 0.72 + micro * 0.28);
-  float temporalPhase = 0.5 + 0.5 * sin(uEventTime * 3.14159 + longitude * 2.0);
-  vec3 deepTeal = vec3(0.012, 0.065, 0.105);
-  vec3 glacial = vec3(0.075, 0.36, 0.47);
-  vec3 paleGold = vec3(0.72, 0.48, 0.27);
-  vec3 color = mix(deepTeal, glacial, 0.22 + structure * 0.58);
-  color += vec3(0.055, 0.20, 0.25) * filaments * (0.35 + flow);
-  color += vec3(0.16, 0.29, 0.31) * fineFilaments * 0.28;
-  color = mix(color, paleGold, fresnel * 0.48 + structure * 0.045 + temporalPhase * 0.055);
-  float specular = pow(max(0.0, dot(reflect(-V, N), normalize(vec3(-0.4, 0.7, 0.6)))), 30.0);
-  float alpha = 0.018 + fresnel * 0.42 + filaments * fresnel * 0.18 + fineFilaments * 0.035;
-  float innerGlow = pow(max(0.0, 1.0 - length(vLocalPosition)), 2.0);
-  color += vec3(0.018, 0.09, 0.13) * innerGlow + vec3(0.35, 0.48, 0.50) * specular * 0.16;
-  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.64));
+  vec3 flowPosition = vLocalPosition * 4.2
+    + vec3(uEventTime * 2.8, uTime * 0.018, uSlice * 1.4);
+  float cloudA = noise3(flowPosition);
+  float cloudB = noise3(vLocalPosition * 11.5 + vec3(-uTime * 0.025, uEventTime * 4.0, 5.3));
+  float filamentA = sin(longitude * 19.0 + latitude * 13.0 - uTime * 0.14 + cloudA * 7.0 + uEventTime * 3.0);
+  float filamentB = sin(longitude * 37.0 - latitude * 21.0 + uTime * 0.09 + cloudB * 6.0);
+  float filaments = pow(max(0.0, 0.5 + 0.5 * filamentA), 5.0);
+  float fineFilaments = pow(max(0.0, 0.5 + 0.5 * filamentB), 8.0);
+  float cloudStructure = smoothstep(0.20, 0.82, cloudA * 0.68 + cloudB * 0.32);
+
+  vec3 abyss = vec3(0.006, 0.023, 0.041);
+  vec3 ocean = vec3(0.018, 0.17, 0.23);
+  vec3 ion = vec3(0.08, 0.48, 0.59);
+  vec3 champagne = vec3(0.76, 0.52, 0.30);
+  vec3 color = mix(abyss, ocean, 0.22 + cloudStructure * 0.48);
+  color = mix(color, ion, fresnel * 0.62 + filaments * 0.17);
+  color += vec3(0.04, 0.21, 0.28) * filaments * (0.32 + cloudA);
+  color += vec3(0.13, 0.31, 0.36) * fineFilaments * 0.30;
+  float temporalEdge = 0.5 + 0.5 * sin(uEventTime * 3.14159 + longitude * 2.2);
+  color = mix(color, champagne, fresnel * 0.18 + temporalEdge * fresnel * 0.12);
+
+  vec3 lightDirection = normalize(vec3(-0.45, 0.72, 0.52));
+  float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 42.0);
+  float rim = pow(1.0 - ndv, 4.2);
+  color += vec3(0.40, 0.62, 0.68) * specular * 0.34;
+  color += vec3(0.04, 0.23, 0.34) * rim * 0.65;
+
+  float alpha = 0.025 + fresnel * 0.46 + cloudStructure * 0.055
+    + filaments * fresnel * 0.16 + fineFilaments * 0.025;
+  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.72));
 }
 `;
 
+
+const nebulaVertexShader = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const nebulaFragmentShader = `
+precision highp float;
+uniform float uTime;
+uniform float uEventTime;
+varying vec2 vUv;
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+    mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+float fbm2(vec2 p) {
+  float value = 0.0;
+  float amplitude = 0.5;
+  for (int octave = 0; octave < 4; octave++) {
+    value += noise2(p) * amplitude;
+    p *= 2.03;
+    amplitude *= 0.48;
+  }
+  return value;
+}
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(1.65, 1.0);
+  float drift = uTime * 0.004 + uEventTime * 0.10;
+  float broad = fbm2(p * 3.0 + vec2(drift, -drift * 0.37));
+  float detail = fbm2(p * 8.0 + vec2(-drift * 0.55, drift));
+  float filament = pow(max(0.0, sin((p.x * 5.2 + p.y * 2.7 + broad * 4.5) * 3.14159)), 3.0);
+  float cloud = smoothstep(0.40, 0.78, broad * 0.75 + detail * 0.28 + filament * 0.16);
+  float mask = exp(-dot(p * vec2(0.72, 1.1), p * vec2(0.72, 1.1)) * 1.2);
+  vec3 navy = vec3(0.002, 0.006, 0.014);
+  vec3 blue = vec3(0.008, 0.035, 0.075);
+  vec3 teal = vec3(0.012, 0.075, 0.095);
+  vec3 amber = vec3(0.085, 0.040, 0.020);
+  vec3 color = navy;
+  color += blue * cloud * mask * 1.7;
+  color += teal * smoothstep(0.48, 0.82, detail) * mask * 0.8;
+  color += amber * smoothstep(0.58, 0.86, broad + filament * 0.12) * mask * 0.38;
+  float vignette = smoothstep(1.12, 0.18, length(p * vec2(0.8, 1.1)));
+  color *= 0.52 + vignette * 0.48;
+  gl_FragColor = vec4(color, 1.0);
+}
+`;
 
 const beamVertexShader = `
 varying vec2 vUv;
@@ -292,6 +362,8 @@ export class TesseractWorld {
   private readonly volumetricBeams: THREE.Mesh[] = [];
   private readonly beamUniforms: Array<{ uTime: { value: number }; uEventTime: { value: number }; uTint: { value: THREE.Color } }> = [];
   private readonly beamGeometry: THREE.ConeGeometry;
+  private readonly nebula: THREE.Mesh;
+  private readonly nebulaUniforms: { uTime: { value: number }; uEventTime: { value: number } };
   private readonly starfield: THREE.Points;
   private readonly dust: THREE.Points;
   private readonly terminal: THREE.Group;
@@ -303,6 +375,24 @@ export class TesseractWorld {
     this.scene.background = new THREE.Color(0x01040a);
     this.scene.fog = new THREE.FogExp2(0x030812, 0.0011);
     this.camera.position.set(0, 0.15, 20);
+
+    // Broad, slow nebula layers establish depth without filling the frame with UI-like stars.
+    this.nebulaUniforms = {
+      uTime: { value: 0 },
+      uEventTime: { value: 0 },
+    };
+    const nebulaMaterial = new THREE.ShaderMaterial({
+      uniforms: this.nebulaUniforms,
+      vertexShader: nebulaVertexShader,
+      fragmentShader: nebulaFragmentShader,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.nebula = new THREE.Mesh(new THREE.PlaneGeometry(150, 96), nebulaMaterial);
+    this.nebula.position.set(0, 0, -58);
+    this.nebula.frustumCulled = false;
+    this.scene.add(this.nebula);
     this.camera.lookAt(0, 0, 0);
 
     this.scene.add(new THREE.AmbientLight(0x7894a6, 0.36));
@@ -385,7 +475,7 @@ export class TesseractWorld {
 
     // Temporal afterimages: three earlier states trail the live 4D projection.
     // Their low-opacity geometry is separate from the W cross-section control.
-    [0.15, 0.095, 0.055].forEach((opacity, index) => {
+    [0.115, 0.068, 0.038].forEach((opacity, index) => {
       const echoEdgeMaterial = new THREE.MeshBasicMaterial({
         color: index === 0 ? 0x5796a9 : 0x416b82,
         transparent: true,
@@ -443,7 +533,7 @@ export class TesseractWorld {
           metalness: 0.30,
           roughness: 0.34,
           transparent: true,
-          opacity: axis === 3 ? 0.052 : 0.034,
+          opacity: axis === 3 ? 0.022 : 0.012,
           side: THREE.DoubleSide,
           depthWrite: false,
           toneMapped: false,
@@ -477,11 +567,11 @@ export class TesseractWorld {
     this.hypersphere.frustumCulled = false;
     this.scene.add(this.hypersphere);
 
-    const wireGeometry = new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 40, 28));
+    const wireGeometry = new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 22, 14));
     const wireMaterial = new THREE.LineBasicMaterial({
       color: 0x83bdca,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.035,
       depthWrite: false,
       toneMapped: false,
     });
@@ -489,76 +579,94 @@ export class TesseractWorld {
     this.hypersphereWire.frustumCulled = false;
     this.scene.add(this.hypersphereWire);
 
-    // Three restrained orbital planes give the object a cinematic spatial scale.
+    // One large aperture behind the object gives scale without an atom-like orbit motif.
     this.orbitRings = new THREE.Group();
-    const ringMaterialA = new THREE.MeshBasicMaterial({
-      color: 0x4f94aa, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false,
-    });
-    const ringMaterialB = new THREE.MeshBasicMaterial({
-      color: 0xb18b62, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false,
-    });
-    const ringGeometry = new THREE.TorusGeometry(6.4, 0.009, 6, 220);
-    const ringA = new THREE.Mesh(ringGeometry, ringMaterialA);
-    const ringB = new THREE.Mesh(ringGeometry, ringMaterialB);
-    const ringC = new THREE.Mesh(ringGeometry, ringMaterialA);
-    ringA.rotation.x = Math.PI * 0.5;
-    ringB.rotation.y = Math.PI * 0.5;
-    ringB.rotation.z = Math.PI * 0.18;
-    ringC.rotation.set(Math.PI * 0.34, Math.PI * 0.22, Math.PI * 0.42);
-    this.orbitRings.add(ringA, ringB, ringC);
-    this.scene.add(this.orbitRings);
-
-    // Time is a separate coordinate from the spatial W-slice. This event
-    // track visualizes a sequence of states of the same 4D spatial object.
-    this.temporalTrack = new THREE.Group();
-    this.temporalTrack.rotation.set(0.72, 0.16, -0.12);
-    const timePath = new THREE.Mesh(
-      new THREE.TorusGeometry(8.15, 0.012, 8, 320),
+    this.orbitRings.position.set(0, 0, -5.6);
+    this.orbitRings.rotation.set(0.10, -0.12, 0.035);
+    const portalCore = new THREE.Mesh(
+      new THREE.TorusGeometry(5.45, 0.024, 10, 280),
       new THREE.MeshBasicMaterial({
-        color: 0x8daeb2,
+        color: 0x8bb8c4,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.26,
         toneMapped: false,
         depthWrite: false,
       }),
     );
-    timePath.scale.set(1, 0.64, 1);
+    portalCore.scale.set(1.08, 0.92, 1);
+    const portalHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(5.72, 0.085, 8, 280),
+      new THREE.MeshBasicMaterial({
+        color: 0x477f9a,
+        transparent: true,
+        opacity: 0.075,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        depthWrite: false,
+      }),
+    );
+    portalHalo.scale.set(1.08, 0.92, 1);
+    this.orbitRings.add(portalCore, portalHalo);
+    this.scene.add(this.orbitRings);
+
+    // Time is represented by an open worldline, not an orbital loop.
+    this.temporalTrack = new THREE.Group();
+    const temporalPoints = [
+      new THREE.Vector3(-9.0, -1.4, -3.2),
+      new THREE.Vector3(-7.0, 2.7, -4.0),
+      new THREE.Vector3(-4.0, 3.5, -4.8),
+      new THREE.Vector3(-1.1, 1.7, -5.2),
+      new THREE.Vector3(1.7, -1.6, -5.2),
+      new THREE.Vector3(4.8, -3.0, -4.7),
+      new THREE.Vector3(7.8, -0.8, -3.8),
+      new THREE.Vector3(9.2, 1.8, -3.0),
+    ];
+    const temporalCurve = new THREE.CatmullRomCurve3(temporalPoints, false, 'catmullrom', 0.5);
+    const timePath = new THREE.Mesh(
+      new THREE.TubeGeometry(temporalCurve, 220, 0.012, 7, false),
+      new THREE.MeshBasicMaterial({
+        color: 0x91b5ba,
+        transparent: true,
+        opacity: 0.30,
+        toneMapped: false,
+        depthWrite: false,
+      }),
+    );
     this.temporalTrack.add(timePath);
 
-    const markerGeometry = new THREE.SphereGeometry(0.045, 12, 10);
+    const markerGeometry = new THREE.SphereGeometry(0.038, 12, 10);
     const markerMaterial = new THREE.MeshBasicMaterial({
-      color: 0x799ca8,
+      color: 0x739eaa,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.56,
       toneMapped: false,
     });
-    for (let index = 0; index < 17; index += 1) {
-      const angle = (index / 16) * Math.PI * 2;
+    for (let index = 0; index <= 12; index += 1) {
       const marker = new THREE.Mesh(markerGeometry, markerMaterial);
-      marker.position.set(8.15 * Math.cos(angle), 5.22 * Math.sin(angle), 0);
-      const major = index % 4 === 0;
-      marker.scale.setScalar(major ? 1.65 : 0.78);
+      marker.position.copy(temporalCurve.getPoint(index / 12));
+      marker.scale.setScalar(index === 6 ? 1.6 : 0.75);
       this.temporalTrack.add(marker);
     }
 
     this.temporalCursor = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 24, 18),
+      new THREE.SphereGeometry(0.095, 20, 14),
       new THREE.MeshBasicMaterial({
         color: 0xf0c58d,
         toneMapped: false,
       }),
     );
     this.temporalCursorHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.24, 0.009, 8, 48),
+      new THREE.TorusGeometry(0.17, 0.008, 7, 40),
       new THREE.MeshBasicMaterial({
         color: 0xd6ae7c,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.72,
         toneMapped: false,
       }),
     );
     this.temporalCursorHalo.rotation.x = Math.PI * 0.5;
     this.temporalTrack.add(this.temporalCursor, this.temporalCursorHalo);
+    this.temporalTrack.userData.temporalCurve = temporalCurve;
     this.scene.add(this.temporalTrack);
 
     // A distant luminous aperture gives the environment a navigable destination.
@@ -661,9 +769,9 @@ export class TesseractWorld {
     });
 
     this.temporalEchoes.forEach((echo, echoIndex) => {
-      const age = (echoIndex + 1) * 0.16;
-      const echoTime = time - age * 2.2;
-      const trailOffset = new THREE.Vector3(-age * 0.62, Math.sin(t * Math.PI + echoIndex) * age * 0.24, -age * 0.18);
+      const age = (echoIndex + 1) * 0.38;
+      const echoTime = time - age * 1.65;
+      const trailOffset = new THREE.Vector3(-age * 0.95, Math.sin(t * Math.PI + echoIndex * 0.7) * age * 0.34, -age * 0.42);
       const echoProjected = this.hypercubeVertices.map((vertex) => {
         return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 3.15).add(trailOffset);
       });
@@ -704,20 +812,20 @@ export class TesseractWorld {
     this.hypersphereUniforms.uTime.value = elapsed;
     this.hypersphereUniforms.uSlice.value = normalizedW;
     this.hypersphereUniforms.uEventTime.value = t;
+    this.nebulaUniforms.uTime.value = elapsed;
+    this.nebulaUniforms.uEventTime.value = t;
     this.beamUniforms.forEach((uniforms) => {
       uniforms.uTime.value = elapsed;
       uniforms.uEventTime.value = t;
     });
 
-    this.orbitRings.rotation.y = time * 0.018;
-    this.orbitRings.rotation.z = Math.sin(time * 0.12) * 0.035;
-    this.temporalTrack.rotation.z = -0.12 + elapsed * 0.006;
-    const eventAngle = (t + 1) * Math.PI;
-    const eventX = 8.15 * Math.cos(eventAngle);
-    const eventY = 5.22 * Math.sin(eventAngle);
-    this.temporalCursor.position.set(eventX, eventY, 0.035);
+    const temporalCurve = this.temporalTrack.userData.temporalCurve as THREE.CatmullRomCurve3;
+    this.temporalCursor.position.copy(temporalCurve.getPoint((t + 1) * 0.5));
     this.temporalCursorHalo.position.copy(this.temporalCursor.position);
     this.temporalCursorHalo.rotation.z = elapsed * 0.32;
+    this.orbitRings.rotation.z = 0.035 + Math.sin(time * 0.09) * 0.012;
+    this.hypersphere.rotation.y = elapsed * 0.018 + t * 0.10;
+    this.hypersphere.rotation.x = Math.sin(elapsed * 0.09) * 0.025;
     this.terminal.rotation.z = Math.sin(time * 0.14) * 0.035;
     this.starfield.rotation.y = elapsed * 0.00045;
     this.dust.rotation.y = elapsed * 0.009;
@@ -733,6 +841,8 @@ export class TesseractWorld {
 
   dispose() {
     this.controls.dispose();
+    this.nebula.geometry.dispose();
+    (this.nebula.material as THREE.Material).dispose();
     this.edgeGeometry.dispose();
     this.nodeGeometry.dispose();
     this.edgeMaterial.dispose();
