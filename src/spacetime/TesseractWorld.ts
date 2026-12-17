@@ -530,8 +530,8 @@ export class TesseractWorld {
     // Two spatially offset temporal silhouettes show earlier orientations
     // without adding a stack of overlapping wireframe cages.
     [
-      { opacity: 0.082, color: 0x67a9bd },
-      { opacity: 0.036, color: 0xc4a078 },
+      { opacity: 0.048, color: 0x67a9bd },
+      { opacity: 0.018, color: 0xc4a078 },
     ].forEach(({ opacity, color }) => {
       const material = new THREE.MeshBasicMaterial({
         color,
@@ -599,22 +599,22 @@ export class TesseractWorld {
     this.orbitRings.position.set(0, 0, -5.6);
     this.orbitRings.rotation.set(0.10, -0.12, 0.035);
     const portalCore = new THREE.Mesh(
-      new THREE.TorusGeometry(5.05, 0.020, 12, 360),
+      new THREE.TorusGeometry(4.92, 0.018, 12, 280, Math.PI * 1.42),
       new THREE.MeshBasicMaterial({
         color: 0x8bb8c4,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.18,
         toneMapped: false,
         depthWrite: false,
       }),
     );
     portalCore.scale.set(1.08, 0.92, 1);
     const portalHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(5.28, 0.060, 10, 360),
+      new THREE.TorusGeometry(5.10, 0.052, 10, 280, Math.PI * 1.50),
       new THREE.MeshBasicMaterial({
         color: 0x477f9a,
         transparent: true,
-        opacity: 0.075,
+        opacity: 0.045,
         blending: THREE.AdditiveBlending,
         toneMapped: false,
         depthWrite: false,
@@ -787,12 +787,12 @@ export class TesseractWorld {
     });
 
     this.temporalEchoes.forEach((echo, echoIndex) => {
-      const age = echoIndex === 0 ? 0.62 : 1.18;
-      const echoTime = time - age * 0.72;
+      const age = echoIndex === 0 ? 0.34 : 0.72;
+      const echoTime = time - age * 0.88;
       const trailOffset = new THREE.Vector3(
-        -age * 0.92,
-        age * (echoIndex === 0 ? 0.26 : -0.18),
-        -age * 0.66,
+        -age * 0.68,
+        age * (echoIndex === 0 ? 0.18 : -0.12),
+        -age * 0.44,
       );
       const echoProjected = this.hypercubeVertices.map((vertex) => {
         return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 2.92).add(trailOffset);
