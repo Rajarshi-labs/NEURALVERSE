@@ -233,6 +233,45 @@ void main() {
 `;
 
 
+const auraVertexShader = `
+varying vec3 vViewNormal;
+varying vec3 vViewDirection;
+varying vec3 vLocalPosition;
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vViewNormal = normalize(normalMatrix * normal);
+  vViewDirection = normalize(-mvPosition.xyz);
+  vLocalPosition = position;
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+const auraFragmentShader = `
+precision highp float;
+uniform float uTime;
+uniform float uEventTime;
+varying vec3 vViewNormal;
+varying vec3 vViewDirection;
+varying vec3 vLocalPosition;
+void main() {
+  vec3 N = normalize(vViewNormal);
+  vec3 V = normalize(vViewDirection);
+  float rim = pow(1.0 - max(0.0, dot(N, V)), 2.35);
+  float outerRim = pow(1.0 - max(0.0, dot(N, V)), 5.5);
+  float longitude = atan(vLocalPosition.z, vLocalPosition.x);
+  float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
+  float wave = 0.5 + 0.5 * sin(longitude * 11.0 + latitude * 7.0 - uTime * 0.16 + uEventTime * 3.0);
+  float filaments = pow(wave, 5.0);
+  vec3 cyan = vec3(0.025, 0.22, 0.34);
+  vec3 ice = vec3(0.26, 0.70, 0.82);
+  vec3 gold = vec3(0.72, 0.43, 0.23);
+  vec3 color = mix(cyan, ice, outerRim * 0.7 + filaments * 0.12);
+  color = mix(color, gold, filaments * rim * 0.18 + uEventTime * 0.025);
+  float alpha = rim * 0.36 + outerRim * 0.18 + filaments * rim * 0.10;
+  gl_FragColor = vec4(color * (0.6 + rim * 1.6), clamp(alpha, 0.0, 0.5));
+}
+`;
+
 const nebulaVertexShader = `
 varying vec2 vUv;
 void main() {
@@ -357,6 +396,8 @@ export class TesseractWorld {
   private readonly tesseractEdges: THREE.InstancedMesh;
   private readonly tesseractNodes: THREE.InstancedMesh;
   private readonly hypersphere: THREE.Mesh;
+  private readonly hypersphereAura: THREE.Mesh;
+  private readonly auraUniforms: { uTime: { value: number }; uEventTime: { value: number } };
   private readonly hypersphereUniforms: { uTime: { value: number }; uSlice: { value: number }; uEventTime: { value: number }; uCameraLocal: { value: THREE.Vector3 } };
   private readonly orbitRings: THREE.Group;
   private readonly temporalTrack: THREE.Group;
@@ -380,7 +421,7 @@ export class TesseractWorld {
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
     this.scene.fog = new THREE.FogExp2(0x030812, 0.00055);
-    this.camera.position.set(0, 0.12, 18);
+    this.camera.position.set(0, 0.08, 15.8);
 
     // Broad, slow nebula layers establish depth without filling the frame with UI-like stars.
     this.nebulaUniforms = {
@@ -527,8 +568,31 @@ export class TesseractWorld {
     });
     this.hypersphere = new THREE.Mesh(unitSphere, shellMaterial);
     this.hypersphere.frustumCulled = false;
+
     this.hypersphere.renderOrder = 8;
     this.scene.add(this.hypersphere);
+
+    this.auraUniforms = {
+      uTime: { value: 0 },
+      uEventTime: { value: 0 },
+    };
+    const auraMaterial = new THREE.ShaderMaterial({
+      uniforms: this.auraUniforms,
+      vertexShader: auraVertexShader,
+      fragmentShader: auraFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    this.hypersphereAura = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 160, 96),
+      auraMaterial,
+    );
+    this.hypersphereAura.renderOrder = 7;
+    this.hypersphereAura.frustumCulled = false;
+    this.scene.add(this.hypersphereAura);
 
     // One large aperture behind the object gives scale without an atom-like orbit motif.
     this.orbitRings = new THREE.Group();
@@ -747,6 +811,8 @@ export class TesseractWorld {
     const sliceRadius = 4.45 * hypersphereSliceRadius(normalizedW);
     this.hypersphere.visible = sliceRadius > 0.035;
     this.hypersphere.scale.setScalar(Math.max(0.001, sliceRadius));
+    this.hypersphereAura.visible = this.hypersphere.visible;
+    this.hypersphereAura.scale.setScalar(Math.max(0.001, sliceRadius * 1.055));
     this.hypersphere.updateMatrixWorld();
     if (this.hypersphere.visible) {
       this.camera.getWorldPosition(this.cameraWorldPosition);
@@ -756,6 +822,8 @@ export class TesseractWorld {
     this.hypersphereUniforms.uTime.value = elapsed;
     this.hypersphereUniforms.uSlice.value = normalizedW;
     this.hypersphereUniforms.uEventTime.value = t;
+    this.auraUniforms.uTime.value = elapsed;
+    this.auraUniforms.uEventTime.value = t;
     this.nebulaUniforms.uTime.value = elapsed;
     this.nebulaUniforms.uEventTime.value = t;
     this.beamUniforms.forEach((uniforms) => {
@@ -770,6 +838,7 @@ export class TesseractWorld {
     this.orbitRings.rotation.z = 0.035 + Math.sin(time * 0.09) * 0.012;
     this.hypersphere.rotation.y = elapsed * 0.018 + t * 0.10;
     this.hypersphere.rotation.x = Math.sin(elapsed * 0.09) * 0.025;
+    this.hypersphereAura.rotation.copy(this.hypersphere.rotation);
     this.terminal.rotation.z = Math.sin(time * 0.14) * 0.035;
     this.starfield.rotation.y = elapsed * 0.00045;
     this.dust.rotation.y = elapsed * 0.009;
@@ -811,6 +880,8 @@ export class TesseractWorld {
 
     this.hypersphere.geometry.dispose();
     (this.hypersphere.material as THREE.Material).dispose();
+    this.hypersphereAura.geometry.dispose();
+    (this.hypersphereAura.material as THREE.Material).dispose();
 
     this.temporalTrack.traverse((object) => {
       if (object instanceof THREE.Mesh) {
