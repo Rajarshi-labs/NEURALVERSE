@@ -245,11 +245,10 @@ void main() {
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      const useCinematicTarget = phaseRef.current === 'tesseract' && cinematicQualityRef.current;
-      // MAXIMUM mode targets 8K UHD internally. No arbitrary pixel budget or
-      // supersampling ceiling is applied; only hard WebGL texture/renderbuffer
-      // limits reported by the active GPU can reduce the requested dimensions.
-      // The black-hole ray marcher remains at its separate conservative target.
+      const useCinematicTarget = cinematicQualityRef.current;
+      // MAXIMUM mode targets 8K UHD in both environments. No arbitrary pixel
+      // budget or supersampling ceiling is applied; only hard WebGL texture and
+      // renderbuffer limits reported by the active GPU can reduce the target.
       const maxWidth = Math.min(useCinematicTarget ? 7680 : 2400, maxGpuDimension);
       const maxHeight = Math.min(useCinematicTarget ? 4320 : 1600, maxGpuDimension);
       const scaleCeiling = useCinematicTarget ? 8.0 : 1.2;
@@ -470,18 +469,16 @@ void main() {
         </div>
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
-          {phase === 'tesseract' && (
-            <button
-              className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
+          <button
+              className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
               title={cinematicQuality ? 'Maximum 8K internal rendering enabled' : 'Enable maximum 8K internal rendering'}
             >
               <Sparkles size={12} />
               {cinematicQuality ? 'MAXIMUM 8K' : 'BALANCED'}
-            </button>
-          )}
-          {phase === 'tesseract' && <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>}
+          </button>
+          <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
