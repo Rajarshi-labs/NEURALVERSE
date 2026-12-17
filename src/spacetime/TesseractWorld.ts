@@ -145,10 +145,6 @@ varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
 varying vec3 vViewPosition;
 
-float fieldNoise(vec3 p) {
-  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
-
 void main() {
   // Reconstruct the complete camera ray through the unit sphere and integrate
   // its interior density. This produces a volume, not a wireframe surface.
@@ -186,7 +182,7 @@ void main() {
       atan(p.z, p.x) * 13.0 + p.y * 8.0 + broad * 3.5 + uEventTime * 2.2
     )), 5.0);
     float density = clamp(0.28 + broad * 0.11 + fine * 0.075 + strands * 0.38, 0.06, 0.88);
-    density *= smoothstep(1.04, 0.18, length(p));
+    density *= 1.0 - smoothstep(0.18, 1.04, length(p));
 
     vec3 deep = vec3(0.004, 0.014, 0.026);
     vec3 teal = vec3(0.018, 0.15, 0.20);
