@@ -17,10 +17,6 @@ uniform float uYaw;
 uniform float uPitch;
 uniform float uDistance;
 uniform float uMass;
-uniform float uModelActivation;
-uniform float uModelGradient;
-uniform float uModelLoss;
-uniform float uTraining;
 uniform float uFade;
 
 in vec2 vUv;
@@ -149,9 +145,8 @@ vec3 diskEmission(vec3 hit, vec3 rayDirection) {
   vec3 orbitalVelocity = normalize(vec3(-hit.z, 0.0, hit.x));
   float doppler = pow(clamp(1.0 + 0.68 * dot(orbitalVelocity, -rayDirection), 0.18, 1.9), 2.7);
   float hotKnot = 0.86 + 0.14 * sin(angle * 2.0 - localTime * 4.0 + turbulence * 5.0);
-  float modelStructure = 0.96 + uModelActivation * 0.16 + uModelGradient * uTraining * 0.08;
   float filamentContrast = 0.30 + density * 1.04 + fineStructure * 0.18;
-  return temperature * radialProfile * filamentContrast * doppler * hotKnot * modelStructure;
+  return temperature * radialProfile * filamentContrast * doppler * hotKnot;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect) {
@@ -262,7 +257,6 @@ void main() {
   color *= mix(0.52, 1.0, vignette);
   float fineGrain = hash31(vec3(gl_FragCoord.xy, 7.31)) - 0.5;
   color += fineGrain * 0.0018;
-  color *= 1.0 - uModelLoss * 0.025;
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
   outColor = vec4(color, 1.0);
 }
