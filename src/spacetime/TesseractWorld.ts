@@ -1,12 +1,6 @@
 import * as THREE from 'three';
 import { FlyControls } from 'three/addons/controls/FlyControls.js';
 
-export type TesseractMetrics = {
-  activation: number;
-  gradient: number;
-  loss: number;
-};
-
 type Edge = [number, number];
 
 const bit = (value: number, axis: number) => (value >> axis) & 1;
@@ -130,7 +124,7 @@ function setCylinderBetween(
 
 export class TesseractWorld {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(54, 1, 0.1, 420);
+  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 420);
   readonly controls: FlyControls;
 
   private readonly hypercubeVertices = makeHypercubeVertices();
@@ -139,8 +133,8 @@ export class TesseractWorld {
   private readonly cubeEdges = makeCubeEdges();
   private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
-  private readonly edgeGeometry = new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1, false);
-  private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.072, 2);
+  private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 8, 1, false);
+  private readonly vertexGeometry = new THREE.IcosahedronGeometry(0.060, 2);
   private readonly edgeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 0.48,
@@ -179,14 +173,14 @@ export class TesseractWorld {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
-    this.scene.fog = new THREE.FogExp2(0x030713, 0.0044);
-    this.camera.position.set(0, 1.2, 57);
+    this.scene.fog = new THREE.FogExp2(0x030713, 0.0036);
+    this.camera.position.set(0, 0.8, 96);
     this.camera.lookAt(0, 0, 0);
 
     const ambient = new THREE.AmbientLight(0x526a8a, 0.65);
-    const key = new THREE.PointLight(0x7db8c8, 72, 150, 1.8);
+    const key = new THREE.PointLight(0x7db8c8, 54, 170, 1.8);
     key.position.set(-10, 14, 12);
-    const amber = new THREE.PointLight(0xd09a60, 42, 120, 1.6);
+    const amber = new THREE.PointLight(0xd09a60, 32, 140, 1.6);
     amber.position.set(12, -8, -22);
     this.scene.add(ambient, key, amber);
 
@@ -267,7 +261,7 @@ export class TesseractWorld {
       color: 0xffffff,
       vertexColors: true,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.055,
       side: THREE.DoubleSide,
       depthWrite: false,
       toneMapped: false,
@@ -293,7 +287,7 @@ export class TesseractWorld {
     if (this.temporalLinks.instanceColor) this.temporalLinks.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(this.temporalLinks);
 
-    const starCount = 4800;
+    const starCount = 3600;
     const starPositions = new Float32Array(starCount * 3);
     let seed = 9091;
     const random = () => {
@@ -320,18 +314,19 @@ export class TesseractWorld {
     this.scene.add(this.starfield);
 
     this.controls = new FlyControls(this.camera, canvas);
-    this.controls.movementSpeed = 13;
-    this.controls.rollSpeed = 0.045;
+    this.controls.movementSpeed = 10;
+    this.controls.rollSpeed = 0.032;
     this.controls.dragToLook = true;
     this.controls.autoForward = false;
     this.controls.enabled = false;
   }
 
-  update(elapsed: number, timeSlice: number, metrics: TesseractMetrics) {
-    const activation = Math.max(0, Math.min(1, metrics.activation));
-    const gradient = Math.max(0, Math.min(1, metrics.gradient));
-    const loss = Math.max(0, Math.min(1, metrics.loss));
+  update(elapsed: number, timeSlice: number) {
+    // These smooth oscillations are authored motion, not AI or training data.
     const time = elapsed;
+    const activation = 0.14 + Math.sin(time * 0.16) * 0.045;
+    const gradient = 0.12 + Math.sin(time * 0.13 + 1.2) * 0.035;
+    const loss = 0.08 + Math.sin(time * 0.11 + 2.1) * 0.02;
 
     const centralPositions = this.hypercubeVertices.map((vertex) => {
       const rotated = rotate4D(vertex, time, activation, gradient, loss);
@@ -346,7 +341,7 @@ export class TesseractWorld {
     this.hypercubeVertices.forEach((vertex, index) => {
       const position = centralPositions[index];
       this.dummy.position.copy(position);
-      this.dummy.scale.setScalar(0.8 + activation * 0.42 + (vertex[3] > 0 ? gradient * 0.18 : 0));
+      this.dummy.scale.setScalar(0.84 + (vertex[3] > 0 ? 0.10 : 0));
       this.dummy.updateMatrix();
       this.centralVertices.setMatrixAt(index, this.dummy.matrix);
     });
@@ -413,7 +408,7 @@ export class TesseractWorld {
       for (let vertex = 0; vertex < 8; vertex += 1) {
         const instance = slice * 8 + vertex;
         setCylinderBetween(this.dummy, projectedSlices[slice][vertex], projectedSlices[slice + 1][vertex], 1);
-        this.dummy.scale.multiplyScalar(0.74 + gradient * 0.18);
+        this.dummy.scale.multiplyScalar(0.72 + 0.035 * Math.sin(time * 0.2 + vertex));
         this.dummy.updateMatrix();
         this.temporalLinks.setMatrixAt(instance, this.dummy.matrix);
       }
