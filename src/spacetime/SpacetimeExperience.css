@@ -648,3 +648,22 @@
 @media (max-width: 860px) {
   .spacetime-resolution-readout { display: none; }
 }
+
+
+/* Keep the spatial scene recoverable after free-flight exploration. */
+.spacetime-navigation button:first-of-type {
+  border-color: rgba(213, 180, 132, .52);
+  color: #e9d1ad;
+  background: rgba(123, 87, 47, .12);
+}
+.spacetime-navigation button:first-of-type:hover {
+  border-color: rgba(238, 207, 163, .92);
+  background: rgba(171, 126, 72, .22);
+}
+@media (max-width: 1050px) {
+  .spacetime-navigation { flex-wrap: wrap; white-space: normal; }
+}
+@media (max-width: 680px) {
+  .spacetime-navigation { justify-content: center; gap: 7px; }
+  .spacetime-navigation button { margin-left: 2px; padding: 7px 8px; font-size: 6px; }
+}
