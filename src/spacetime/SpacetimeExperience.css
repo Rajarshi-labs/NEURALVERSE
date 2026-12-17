@@ -634,3 +634,17 @@
     letter-spacing: .07em;
   }
 }
+
+
+/* Maximum internal 8K render readout, reported from the actual WebGL target. */
+.spacetime-resolution-readout {
+  color: rgba(205, 222, 220, .58);
+  font: 6px ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 9px rgba(121, 182, 194, .16);
+}
+@media (max-width: 860px) {
+  .spacetime-resolution-readout { display: none; }
+}
