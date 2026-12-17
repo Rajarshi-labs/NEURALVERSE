@@ -119,9 +119,30 @@ GitHub Actions checks:
 
 These checks validate source, geometry math, shader syntax under the validator, and the production bundle. They do **not** certify the visual output or performance on every browser/GPU driver, nor do they prove the artistic approximations are physically exact. A final real-browser review is required before describing the experience as production-ready.
 
+## Project structure
+
+```text
+src/
+  App.tsx
+  spacetime/
+    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and temporal UI
+    SchwarzschildShader.ts    Black-hole and accretion-disk shader
+    TesseractWorld.ts         4D geometry, hypersphere and event-time field
+    SpacetimeExperience.css   Immersive overlay and responsive controls
+    TesseractWorld.test.ts    Tesseract topology, rotations and slice tests
+docs/
+  SCIENTIFIC_SCOPE.md         Coordinate model and scientific limitations
+scripts/
+  validate-shaders.mjs       GLSL compile-validation runner
+```
+
 ## Scientific scope
 
 See [docs/SCIENTIFIC_SCOPE.md](docs/SCIENTIFIC_SCOPE.md) for the coordinate model, mathematical assumptions, projection method, black-hole limitations, and recommended presentation settings.
+
+## Publishing
+
+The GitHub Pages workflow is included. To publish the website, set the repository's Pages source to **GitHub Actions** in **Settings → Pages → Build and deployment**. Until that one-time setting is enabled, the local Vite app works but the Pages deployment cannot complete.
 
 ## License
 
