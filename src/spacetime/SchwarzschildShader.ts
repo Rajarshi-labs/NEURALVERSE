@@ -164,7 +164,7 @@ vec3 cameraRay(vec2 ndc, float aspect) {
   vec3 worldUp = vec3(0.0, 1.0, 0.0);
   vec3 right = normalize(cross(forward, worldUp));
   vec3 up = normalize(cross(right, forward));
-  return normalize(forward + right * ndc.x * aspect * 0.74 + up * ndc.y * 0.74);
+  return normalize(forward + right * ndc.x * aspect * 0.60 + up * ndc.y * 0.60);
 }
 
 vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
@@ -192,7 +192,8 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
     }
     if (radius > 64.0 && stepIndex > 12) break;
 
-    float stepLength = mix(0.40, 0.115, smoothstep(14.0, 3.1, radius));
+    float nearField = 1.0 - smoothstep(3.1, 14.0, radius);
+    float stepLength = mix(0.40, 0.115, nearField);
     vec3 k1p = direction;
     vec3 k1d = gravitationalAcceleration(position, direction);
     vec3 direction2 = normalize(direction + k1d * (stepLength * 0.5));
