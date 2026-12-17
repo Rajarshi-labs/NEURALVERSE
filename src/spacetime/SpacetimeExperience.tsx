@@ -1,89 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Maximize2, Pause, Play, RotateCcw } from 'lucide-react';
+import { Maximize2, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { MLP, type NetworkSnapshot } from '../engine/mlp';
 import { schwarzschildFragmentShader, schwarzschildVertexShader } from './SchwarzschildShader';
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
 
 type Phase = 'approach' | 'tesseract';
-type WorkerMessage =
-  | { type: 'ready' | 'snapshot'; snapshot: NetworkSnapshot }
-  | { type: 'status'; running: boolean; epoch?: number; runToken?: number };
 
-type Props = {
-  onBack: () => void;
-  onImmersive: () => void;
-};
-
-const INITIAL = new MLP(2026).snapshot();
-
-function measureModel(snapshot: NetworkSnapshot) {
-  const hidden = snapshot.activations.slice(1, -1).flat();
-  const meanActivation = hidden.length
-    ? hidden.reduce((sum, value) => sum + Math.abs(value), 0) / hidden.length
-    : 0;
-  const gradients = snapshot.weightGradients.flat(2);
-  const meanGradient = gradients.length
-    ? gradients.reduce((sum, value) => sum + Math.abs(value), 0) / gradients.length
-    : 0;
-  return {
-    activation: Math.min(1, meanActivation),
-    gradient: Math.min(1, meanGradient * 16),
-    loss: Math.max(0, Math.min(1, snapshot.loss / 2)),
-  };
-}
-
-export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
-  const [snapshot, setSnapshot] = useState<NetworkSnapshot>(INITIAL);
-  const [running, setRunning] = useState(false);
-  const [workerReady, setWorkerReady] = useState(false);
+export default function SpacetimeExperience() {
   const [phase, setPhase] = useState<Phase>('approach');
   const [timeSlice, setTimeSlice] = useState(0);
   const [nearHorizon, setNearHorizon] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
 
   const hostRef = useRef<HTMLDivElement>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const snapshotRef = useRef(snapshot);
-  const runningRef = useRef(running);
   const phaseRef = useRef<Phase>(phase);
   const timeSliceRef = useRef(timeSlice);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
+  const restartRef = useRef<(() => void) | null>(null);
 
-  snapshotRef.current = snapshot;
-  runningRef.current = running;
   phaseRef.current = phase;
   timeSliceRef.current = timeSlice;
-
-  useEffect(() => {
-    const worker = new Worker(new URL('../engine/training.worker.ts', import.meta.url), { type: 'module' });
-    workerRef.current = worker;
-    worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-      const message = event.data;
-      if (message.type === 'ready') {
-        setWorkerReady(true);
-        setSnapshot(message.snapshot);
-      } else if (message.type === 'snapshot') {
-        setSnapshot(message.snapshot);
-      } else if (message.type === 'status') {
-        setRunning(message.running);
-      }
-    };
-    worker.onerror = () => {
-      setWorkerReady(false);
-      setRunning(false);
-    };
-    return () => {
-      worker.terminate();
-      workerRef.current = null;
-    };
-  }, []);
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
@@ -95,21 +37,22 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     setPhase('approach');
   }, []);
 
-  const toggleTraining = () => {
-    if (!workerReady) return;
-    if (running) {
-      setRunning(false);
-      workerRef.current?.postMessage({ type: 'pause' });
-    } else {
-      setRunning(true);
-      workerRef.current?.postMessage({ type: 'start', learningRate: 0.01 });
-    }
-  };
+  const restartExperience = useCallback(() => {
+    phaseRef.current = 'approach';
+    setPhase('approach');
+    setTimeSlice(0);
+    setNearHorizon(false);
+    restartRef.current?.();
+  }, []);
 
-  const resetTraining = () => {
-    setRunning(false);
-    workerRef.current?.postMessage({ type: 'reset' });
-  };
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      // Fullscreen can be denied by browser policy; the experience remains usable.
+    }
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -123,8 +66,10 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
         powerPreference: 'high-performance',
         depth: true,
         stencil: false,
+        preserveDrawingBuffer: false,
       });
-    } catch {
+    } catch (error) {
+      console.error('NEURALVERSE could not create a WebGL 2 renderer.', error);
       setGraphicsError(true);
       return;
     }
@@ -138,7 +83,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.12;
     renderer.setClearColor(0x01040a, 1);
     renderer.domElement.className = 'spacetime-canvas';
     renderer.domElement.style.width = '100%';
@@ -152,10 +97,6 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
       uPitch: { value: 0.27 },
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
-      uModelActivation: { value: 0 },
-      uModelGradient: { value: 0 },
-      uModelLoss: { value: 0.35 },
-      uTraining: { value: 0 },
       uFade: { value: 0 },
     };
 
@@ -175,30 +116,42 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     field.frustumCulled = false;
     blackHoleScene.add(field);
 
-    const tesseract = new TesseractWorld(renderer.domElement);
+    let tesseract: TesseractWorld;
+    try {
+      tesseract = new TesseractWorld(renderer.domElement);
+    } catch (error) {
+      console.error('NEURALVERSE could not construct the four-dimensional environment.', error);
+      setGraphicsError(true);
+      fieldGeometry.dispose();
+      fieldMaterial.dispose();
+      renderer.dispose();
+      host.removeChild(renderer.domElement);
+      return;
+    }
+
     const renderPass = new RenderPass(blackHoleScene, blackHoleCamera);
     const composer = new EffectComposer(renderer);
     composer.addPass(renderPass);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.40, 0.34, 0.90);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.24, 0.92);
     composer.addPass(bloom);
     const transitionPass = new ShaderPass({
       uniforms: {
         tDiffuse: { value: null },
         uOpacity: { value: 0 },
       },
-      vertexShader: `varying vec2 vUv;
+      vertexShader: \`varying vec2 vUv;
 void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-      fragmentShader: `uniform sampler2D tDiffuse;
+}\`,
+      fragmentShader: \`uniform sampler2D tDiffuse;
 uniform float uOpacity;
 varying vec2 vUv;
 void main() {
   vec4 sceneColor = texture2D(tDiffuse, vUv);
   vec3 spaceBlack = vec3(0.0008, 0.002, 0.006);
   gl_FragColor = vec4(mix(sceneColor.rgb, spaceBlack, clamp(uOpacity, 0.0, 1.0)), sceneColor.a);
-}`,
+}\`,
     });
     composer.addPass(transitionPass);
     composer.addPass(new OutputPass());
@@ -206,7 +159,7 @@ void main() {
     let yaw = -0.16;
     let pitch = 0.27;
     let distance = 46;
-    const introStartedAt = performance.now();
+    let introStartedAt = performance.now();
     const introDuration = 10500;
     let introActive = true;
     let transitionStartedAt: number | null = null;
@@ -219,7 +172,9 @@ void main() {
     const setDistance = (next: number) => {
       distance = Math.max(4.25, Math.min(62, next));
       uniforms.uDistance.value = distance;
-      if (distanceReadoutRef.current) distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
+      if (distanceReadoutRef.current) {
+        distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
+      }
       const near = distance < 7.5;
       if (near !== nearHorizonState) {
         nearHorizonState = near;
@@ -227,14 +182,26 @@ void main() {
       }
     };
 
+    const resetCamera = () => {
+      introStartedAt = performance.now();
+      introActive = true;
+      yaw = -0.16;
+      pitch = 0.27;
+      uniforms.uYaw.value = yaw;
+      uniforms.uPitch.value = pitch;
+      setDistance(46);
+      nearHorizonState = false;
+      setNearHorizon(false);
+    };
+    restartRef.current = resetCamera;
     setDistance(distance);
 
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      // Render at native CSS-pixel resolution: sub-native rendering was visibly soft.
-      // Cap only ultrawide/4K widths to keep the RTX 3050 memory budget predictable.
-      const renderScale = Math.min(1.0, 2048 / width);
+      // Native-resolution rendering avoids the softness caused by upscaling.
+      // A 1920px cap prevents excessive fragment cost on 4GB GPUs.
+      const renderScale = Math.min(1, 1920 / width);
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
@@ -253,8 +220,8 @@ void main() {
       if (!pointerDown || phaseRef.current !== 'approach') return;
       const dx = event.clientX - pointerDown.x;
       const dy = event.clientY - pointerDown.y;
-      yaw -= dx * 0.0044;
-      pitch = Math.max(-1.22, Math.min(1.22, pitch + dy * 0.0044));
+      yaw -= dx * 0.0038;
+      pitch = Math.max(-1.18, Math.min(1.18, pitch + dy * 0.0038));
       pointerDown = { x: event.clientX, y: event.clientY };
       uniforms.uYaw.value = yaw;
       uniforms.uPitch.value = pitch;
@@ -275,21 +242,18 @@ void main() {
     };
     const onDoubleClick = () => {
       if (phaseRef.current !== 'approach') return;
-      introActive = false;
-      yaw = -0.16;
-      pitch = 0.27;
-      uniforms.uYaw.value = yaw;
-      uniforms.uPitch.value = pitch;
-      setDistance(27);
+      resetCamera();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.code === 'KeyE' && phaseRef.current === 'approach') {
+      if (event.code === 'KeyE' && phaseRef.current === 'approach' && distance < 7.5) {
         introActive = false;
         enterTesseract();
       } else if (event.code === 'Backspace' && phaseRef.current === 'tesseract') {
         event.preventDefault();
         returnToBlackHole();
+      } else if (event.code === 'KeyR') {
+        restartExperience();
       }
     };
 
@@ -310,7 +274,6 @@ void main() {
       const delta = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
       const stage = phaseRef.current;
-      const metrics = measureModel(snapshotRef.current);
 
       if (stage === 'approach' && introActive) {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
@@ -318,26 +281,29 @@ void main() {
         yaw = -0.16 + eased * 0.31;
         pitch = 0.27 - eased * 0.075;
         setDistance(46 - eased * 19);
+        uniforms.uYaw.value = yaw;
+        uniforms.uPitch.value = pitch;
         if (raw >= 1) introActive = false;
       }
 
       if (stage !== phaseAtLastRender) {
         phaseAtLastRender = stage;
         transitionStartedAt = elapsed;
-        const returningToApproach = stage === 'approach';
-        if (returningToApproach) {
+        if (stage === 'approach') {
           yaw = -0.16;
           pitch = 0.27;
           setDistance(30);
           tesseract.controls.enabled = false;
-          bloom.strength = 0.40;
+          bloom.strength = 0.28;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
-          tesseract.camera.position.set(0, 1.2, 57);
+          // The corridor is centred on z=0 and spans about 112 world units.
+          // Starting at z=96 prevents the nearest hypercube slice crossing the camera.
+          tesseract.camera.position.set(0, 0.8, 96);
           tesseract.camera.lookAt(0, 0, 0);
           tesseract.controls.enabled = true;
-          bloom.strength = 0.24;
+          bloom.strength = 0.16;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
@@ -348,29 +314,32 @@ void main() {
         uniforms.uYaw.value = yaw;
         uniforms.uPitch.value = pitch;
         uniforms.uDistance.value = distance;
-        uniforms.uModelActivation.value = metrics.activation;
-        uniforms.uModelGradient.value = metrics.gradient;
-        uniforms.uModelLoss.value = metrics.loss;
-        uniforms.uTraining.value = runningRef.current ? 1 : 0;
         uniforms.uFade.value = 0;
       } else {
         tesseract.controls.update(delta);
-        tesseract.update(elapsed, timeSliceRef.current, metrics);
+        tesseract.update(elapsed, timeSliceRef.current);
       }
 
       if (transitionStartedAt !== null) {
-        const transitionProgress = Math.min(1, Math.max(0, (elapsed - transitionStartedAt) / 0.82));
+        const transitionProgress = Math.min(1, Math.max(0, (elapsed - transitionStartedAt) / 1.15));
         transitionPass.uniforms.uOpacity.value = 1 - transitionProgress;
         if (transitionProgress >= 1) transitionStartedAt = null;
       } else {
         transitionPass.uniforms.uOpacity.value = 0;
       }
 
-      composer.render();
+      try {
+        composer.render();
+      } catch (error) {
+        console.error('NEURALVERSE render loop stopped.', error);
+        cancelAnimationFrame(raf);
+        setGraphicsError(true);
+      }
     };
     raf = requestAnimationFrame(animate);
 
     return () => {
+      restartRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -387,57 +356,54 @@ void main() {
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
     };
-  }, [enterTesseract, returnToBlackHole]);
-
-  const output = snapshot.activations[snapshot.activations.length - 1]?.[0] ?? 0.5;
+  }, [enterTesseract, returnToBlackHole, restartExperience]);
 
   return (
     <main className="spacetime-shell">
       <div className="spacetime-render-host" ref={hostRef} />
       {graphicsError && (
-        <div className="spacetime-error">
-          <strong>REAL-TIME SPACETIME RENDERING UNAVAILABLE</strong>
-          <span>This experience requires a working WebGL 2 context and a current GPU driver.</span>
+        <div className="spacetime-error" role="alert">
+          <strong>THE SPACETIME RENDERER COULD NOT START</strong>
+          <span>Check that browser hardware acceleration is enabled and that your graphics driver supports WebGL 2. The detailed error is in the browser console.</span>
+          <button className="spacetime-restart" onClick={restartExperience}>RESTART EXPERIENCE</button>
         </div>
       )}
       <div className="spacetime-grain" aria-hidden="true" />
       <header className="spacetime-top">
-        <button className="spacetime-wordmark" onClick={onBack} aria-label="Return to NEURALVERSE">
-          <ArrowLeft size={15} /><span>NEURALVERSE</span>
+        <button className="spacetime-wordmark" onClick={restartExperience} aria-label="Restart NEURALVERSE journey">
+          <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'GARGANTUA / SCHWARZSCHILD-INSPIRED LENSING' : 'TESSERACT / FOUR-DIMENSIONAL SPACE'}
+          {phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'THE FOURTH DIMENSION / W-SLICE CORRIDOR'}
         </div>
         <div className="spacetime-top-right">
-          <span className={running ? 'spacetime-live is-running' : 'spacetime-live'}>
-            <i />{running ? 'MODEL LEARNING' : workerReady ? 'MODEL PAUSED' : 'MODEL INITIALISING'}
-          </span>
-          <button className="spacetime-icon-button" onClick={onImmersive} aria-label="Toggle fullscreen">
+          <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
+          <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
         </div>
       </header>
 
-      <section className="spacetime-title" aria-label="Current spacetime environment">
-        <span>{phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'TIME IS NO LONGER A LINE'}</span>
-        <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE FOURTH<br /><em>DIMENSION.</em></>}</h1>
+      <section className="spacetime-title" aria-label="Current environment">
+        <span>{phase === 'approach' ? 'A GRAVITATIONAL JOURNEY' : 'A NEW SPATIAL DIMENSION'}</span>
+        <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
         <p>{phase === 'approach'
-          ? 'Light bends. Distance loses its meaning. Approach the horizon.'
-          : 'Rotate through XW, YW and ZW. Move through the visible cross-sections of a four-dimensional object.'}</p>
+          ? 'A distant observer. A field of stars. A black hole bending the light of the universe.'
+          : 'Move through projected cross-sections of a rotating hypercube. Each slice reveals another view of the same four-dimensional object.'}</p>
       </section>
 
       {phase === 'approach' && (
         <div className="spacetime-near-field">
-          <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>38.0 M</strong></div>
+          <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>46.0 M</strong></div>
           {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>CROSS THE HORIZON <b>↗</b></button>}
         </div>
       )}
 
       {phase === 'tesseract' && (
         <div className="spacetime-time-control">
-          <div><span>TIME SLICE / W-COORDINATE</span><strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong></div>
+          <div><span>W-COORDINATE / CROSS-SECTION</span><strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong></div>
           <input
-            aria-label="Four-dimensional time slice"
+            aria-label="Four-dimensional cross-section"
             type="range"
             min="-1"
             max="1"
@@ -445,46 +411,30 @@ void main() {
             value={timeSlice}
             onChange={(event) => setTimeSlice(Number(event.target.value))}
           />
-          <small>DRAG THE SLICE THROUGH THE HYPERCUBE</small>
+          <small>MOVE THE SLICE THROUGH THE HYPERCUBE</small>
         </div>
       )}
 
-      <section className="spacetime-dock" aria-label="Live model controls">
-        <div className="spacetime-metrics">
-          <div><span>EPOCH</span><strong>{snapshot.epoch.toLocaleString('en-US')}</strong></div>
-          <i />
-          <div><span>LOSS</span><strong>{snapshot.loss.toFixed(5)}</strong></div>
-          <i />
-          <div><span>ACCURACY</span><strong>{(snapshot.accuracy * 100).toFixed(0)}<small>%</small></strong></div>
-          <i />
-          <div><span>MODEL OUTPUT</span><strong>{output.toFixed(4)}</strong></div>
-        </div>
-        <div className="spacetime-actions">
-          <button className="spacetime-train" onClick={toggleTraining} disabled={!workerReady}>
-            {running ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-            <span>{running ? 'PAUSE LEARNING' : 'TRAIN MODEL'}</span>
-          </button>
-          <button className="spacetime-reset" onClick={resetTraining} aria-label="Reset learning model" title="Reset model">
-            <RotateCcw size={15} />
-          </button>
-        </div>
+      <footer className="spacetime-footer">
         <div className="spacetime-navigation">
           {phase === 'approach' ? (
             <>
               <span>DRAG <b>ORBIT</b></span><i />
               <span>SCROLL <b>APPROACH</b></span><i />
-              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'CROSS' : 'HORIZON'}</b></span>
+              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'CROSS' : 'APPROACH THE HORIZON'}</b></span>
             </>
           ) : (
             <>
               <span>W A S D <b>MOVE</b></span><i />
               <span>DRAG <b>LOOK</b></span><i />
+              <span>SCROLL <b>FLY</b></span><i />
               <span>BACKSPACE <b>RETURN</b></span>
-              <button onClick={returnToBlackHole}>RETURN TO GARGANTUA</button>
+              <button onClick={returnToBlackHole}>RETURN TO BLACK HOLE</button>
             </>
           )}
         </div>
-      </section>
+        <span className="spacetime-footer-note">REAL-TIME WEBGL / ORIGINAL SPACETIME VISUALIZATION</span>
+      </footer>
     </main>
   );
 }
