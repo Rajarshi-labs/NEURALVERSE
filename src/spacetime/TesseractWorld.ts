@@ -276,7 +276,7 @@ void main() {
   color += blue * cloud * mask * 1.7;
   color += teal * smoothstep(0.48, 0.82, detail) * mask * 0.8;
   color += amber * smoothstep(0.58, 0.86, broad + filament * 0.12) * mask * 0.38;
-  float vignette = smoothstep(1.12, 0.18, length(p * vec2(0.8, 1.1)));
+  float vignette = 1.0 - smoothstep(0.18, 1.12, length(p * vec2(0.8, 1.1)));
   color *= 0.52 + vignette * 0.48;
   gl_FragColor = vec4(color, 1.0);
 }
