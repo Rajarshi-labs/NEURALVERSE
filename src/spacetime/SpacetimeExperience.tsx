@@ -298,10 +298,9 @@ void main() {
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
-          // The corridor is centred on z=0 and spans about 112 world units.
-          // Starting at z=96 prevents the nearest hypercube slice crossing the camera.
-          tesseract.camera.position.set(0, 0.8, 96);
-          tesseract.camera.lookAt(0, 0, 0);
+          // Start outside the first frame and look down the receding corridor.
+          tesseract.camera.position.set(0, 0.25, 8);
+          tesseract.camera.lookAt(0, 0, -165);
           tesseract.controls.enabled = true;
           bloom.strength = 0.16;
           renderPass.scene = tesseract.scene;
