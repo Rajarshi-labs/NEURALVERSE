@@ -29,6 +29,7 @@ export default function SpacetimeExperience() {
   const cinematicQualityRef = useRef(cinematicQuality);
   const resizeSceneRef = useRef<(() => void) | null>(null);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
+  const resolutionReadoutRef = useRef<HTMLSpanElement>(null);
   const restartRef = useRef<(() => void) | null>(null);
 
   phaseRef.current = phase;
@@ -245,24 +246,26 @@ void main() {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
       const useCinematicTarget = phaseRef.current === 'tesseract' && cinematicQualityRef.current;
-      // The black-hole shader integrates 128 ray steps per pixel, so it keeps
-      // the conservative real-time budget. The 4D stage can use a full UHD
-      // target because its geometry and VFX are substantially cheaper.
-      const maxWidth = Math.min(useCinematicTarget ? 3840 : 2400, maxGpuDimension);
-      const maxHeight = Math.min(useCinematicTarget ? 2160 : 1600, maxGpuDimension);
-      const pixelBudget = useCinematicTarget ? 8_294_400 : 2_600_000;
-      const scaleCeiling = useCinematicTarget ? 2.5 : 1.2;
+      // MAXIMUM mode targets 8K UHD internally. No arbitrary pixel budget or
+      // supersampling ceiling is applied; only hard WebGL texture/renderbuffer
+      // limits reported by the active GPU can reduce the requested dimensions.
+      // The black-hole ray marcher remains at its separate conservative target.
+      const maxWidth = Math.min(useCinematicTarget ? 7680 : 2400, maxGpuDimension);
+      const maxHeight = Math.min(useCinematicTarget ? 4320 : 1600, maxGpuDimension);
+      const scaleCeiling = useCinematicTarget ? 8.0 : 1.2;
       const renderScale = Math.min(
         scaleCeiling,
         maxWidth / width,
         maxHeight / height,
-        Math.sqrt(pixelBudget / (width * height)),
       );
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
       composer.setSize(renderWidth, renderHeight);
       uniforms.uResolution.value.set(renderWidth, renderHeight);
+      if (resolutionReadoutRef.current) {
+        resolutionReadoutRef.current.textContent = `${renderWidth.toLocaleString()} × ${renderHeight.toLocaleString()}`;
+      }
       tesseract.resize(width / height);
     };
     resizeSceneRef.current = resize;
@@ -472,11 +475,19 @@ void main() {
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
-              title={cinematicQuality ? 'Cinematic UHD rendering enabled' : 'Enable cinematic UHD rendering'}
+              title={cinematicQuality ? 'Maximum 8K internal rendering enabled' : 'Enable maximum 8K internal rendering'}
             >
               <Sparkles size={12} />
-              {cinematicQuality ? 'CINEMA UHD' : 'BALANCED'}
+              {cinematicQuality ? 'MAXIMUM 8K' : 'BALANCED'}
             </button>
+          )}
+          {phase === 'tesseract' && <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>}
+          {phase === 'tesseract' && (
+            <span className="spacetime-quality-spacer" aria-hidden="true" />
+          )}
+          {phase === 'tesseract' && (
+            <></>
+          )}
           )}
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
