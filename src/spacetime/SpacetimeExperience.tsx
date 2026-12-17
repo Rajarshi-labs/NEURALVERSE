@@ -166,7 +166,12 @@ varying vec2 vUv;
 void main() {
   vec4 sceneColor = texture2D(tDiffuse, vUv);
   vec3 spaceBlack = vec3(0.0008, 0.002, 0.006);
-  gl_FragColor = vec4(mix(sceneColor.rgb, spaceBlack, clamp(uOpacity, 0.0, 1.0)), sceneColor.a);
+  float fade = clamp(uOpacity, 0.0, 1.0);
+  fade = fade * fade * (3.0 - 2.0 * fade);
+  vec2 centered = vUv * 2.0 - 1.0;
+  float edgeShade = smoothstep(0.45, 1.48, dot(centered, centered)) * 0.10;
+  vec3 cinematic = sceneColor.rgb * (1.0 - edgeShade);
+  gl_FragColor = vec4(mix(cinematic, spaceBlack, fade), sceneColor.a);
 }`,
     });
     composer.addPass(transitionPass);
@@ -185,6 +190,8 @@ void main() {
     let nearHorizonState = false;
     let phaseAtLastRender: Phase = 'approach';
     let lastTimeUiSync = 0;
+    let tesseractEntryStart: number | null = null;
+    let tesseractEntryActive = false;
 
     const setDistance = (next: number) => {
       distance = Math.max(4.25, Math.min(62, next));
@@ -315,15 +322,21 @@ void main() {
           pitch = 0.27;
           setDistance(30);
           tesseract.controls.enabled = false;
+          tesseractEntryActive = false;
+          tesseractEntryStart = null;
           bloom.strength = 0.28;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
           // Start outside the first frame and look down the receding corridor.
-          tesseract.camera.position.set(0, 0.15, 20);
+          // Begin beyond the spatial object, then glide inward toward it.
+          // Controls remain locked during the entrance shot to preserve framing.
+          tesseract.camera.position.set(0, 1.35, 38);
           tesseract.camera.lookAt(0, 0, 0);
-          tesseract.controls.enabled = true;
-          bloom.strength = 0.16;
+          tesseract.controls.enabled = false;
+          tesseractEntryStart = elapsed;
+          tesseractEntryActive = true;
+          bloom.strength = 0.24;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
@@ -336,7 +349,23 @@ void main() {
         uniforms.uDistance.value = distance;
         uniforms.uFade.value = 0;
       } else {
-        tesseract.controls.update(delta);
+        if (tesseractEntryActive && tesseractEntryStart !== null) {
+          const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));
+          const eased = entryProgress * entryProgress * (3 - 2 * entryProgress);
+          const parallax = Math.sin(entryProgress * Math.PI);
+          tesseract.camera.position.set(
+            1.05 * parallax,
+            1.35 - 1.05 * eased + 0.22 * parallax,
+            38 - 18 * eased,
+          );
+          tesseract.camera.lookAt(0, 0, 0);
+          if (entryProgress >= 1) {
+            tesseractEntryActive = false;
+            tesseract.controls.enabled = true;
+          }
+        } else {
+          tesseract.controls.update(delta);
+        }
         if (timePlayingRef.current) {
           let nextEventTime = eventTimeRef.current + delta * 0.085;
           if (nextEventTime > 1) nextEventTime = -1;
@@ -350,7 +379,7 @@ void main() {
       }
 
       if (transitionStartedAt !== null) {
-        const transitionProgress = Math.min(1, Math.max(0, (elapsed - transitionStartedAt) / 1.15));
+        const transitionProgress = Math.min(1, Math.max(0, (elapsed - transitionStartedAt) / 2.25));
         transitionPass.uniforms.uOpacity.value = 1 - transitionProgress;
         if (transitionProgress >= 1) transitionStartedAt = null;
       } else {
