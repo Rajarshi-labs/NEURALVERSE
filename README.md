@@ -1,85 +1,72 @@
+<div align="center">
+
 # NEURALVERSE
 
-**An interactive journey through curved spacetime, a fourth spatial coordinate, and time.**
+**An interactive real-time exploration of curved spacetime, four-dimensional geometry, and temporal evolution.**
 
-NEURALVERSE is an original browser-based WebGL experience built with React, TypeScript, and Three.js. It brings together two connected—but mathematically distinct—ideas:
+[Live experience](https://rajarshi-labs.github.io/NEURALVERSE/) · [Source branch](https://github.com/Rajarshi-labs/NEURALVERSE/tree/spacetime-experience) · [Development PR](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1)
 
-- **Spatial W:** a fourth spatial coordinate beyond X, Y, and Z.
-- **Temporal T:** an independent parameter that selects and animates the state of the spatial geometry.
+[![CI](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml/badge.svg?branch=spacetime-experience)](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-The result is a visualization of a four-spatial-dimensional object evolving through time: `(x, y, z, w; t)`.
+</div>
 
-## Experience
+> **Project status:** Experimental release candidate. The current experience is developed on `spacetime-experience`. The default `main` branch is intentionally preserved as the previous baseline until browser-level review is complete.
 
-### 1. The black-hole approach
+## Overview
 
-A custom GLSL renderer creates a Schwarzschild-inspired black-hole scene with:
+NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines two connected environments:
 
-- Real-time numerical ray integration for gravitational light bending.
-- A dark capture shadow and a narrow photon-ring approximation.
-- A procedurally generated accretion disk with turbulent streams, radial temperature variation, and directional brightness.
-- A generated star field and subtle deep-space haze.
-- A slow introductory camera move, mouse orbit, and scroll-to-approach controls.
+1. **Black-hole approach** — a real-time, Schwarzschild-inspired rendering of gravitational lensing, a capture shadow, a photon-ring approximation, and a procedural accretion disk.
+2. **Four-dimensional spatial environment** — a tesseract-based scene with six independent 4D rotation planes, perspective projection, and an interactive W-coordinate hypersphere cross-section.
+3. **Temporal evolution** — a separate T parameter that lets the viewer scrub, play, and pause deterministic geometric states.
 
-**Scientific scope:** this is a Schwarzschild-inspired visual approximation, not a validated general-relativity solver, a full Kerr rotating-black-hole simulation, or the proprietary DNGR rendering system used for *Interstellar*. The scene is original and does not contain film footage or copied film assets.
+The spatial model is represented as `(x, y, z, w; t)`: W is the fourth spatial coordinate; T is a separate event-time parameter.
 
-### 2. Explore the fourth spatial dimension
+## Highlights
 
-The spatial environment is built around the geometry of a tesseract and a hypersphere:
+- Tesseract topology: **16 vertices, 32 edges, and 8 cubic cells**.
+- Rotations across **XY, XZ, XW, YZ, YW, and ZW** coordinate planes.
+- Four-dimensional-to-three-dimensional perspective projection.
+- Hypersphere cross-section radius for a unit hypersphere: `r(w) = sqrt(1 - w²)`.
+- Custom GLSL ray integration for the black-hole environment.
+- Procedural accretion-disk shading, starfield, nebula, volumetric-style plasma, atmospheric halo, and temporal echoes.
+- Camera orbit, free-flight navigation, scene transitions, and fullscreen mode.
+- Two rendering presets, including an internal target of up to **7680 × 4320**, subject to device limits.
 
-- A tesseract with **16 vertices, 32 edges, and 8 cubic cells**.
-- Independent rotations in all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW.
-- A perspective projection from four spatial coordinates into the 3D scene.
-- A visible 3D hypersphere cross-section controlled by W.
-- A procedural volumetric plasma field, atmospheric halo, dimensional aperture, temporal echoes, light shafts, nebula, and spatial dust.
-- A camera move that enters the scene, plus an optional camera dive into the visible hypersphere volume.
+## Technology
 
-For a unit 4D hypersphere, a fixed-W slice has the 3D radius:
+| Area | Tools |
+|---|---|
+| Application | React, TypeScript, Vite |
+| 3D rendering | Three.js, WebGL 2 |
+| Shaders | GLSL 3.0 |
+| Testing | Vitest, TypeScript, glslangValidator |
+| Deployment | GitHub Pages |
 
-`r(w) = sqrt(1 - w*w)`
+## Try it
 
-The scene scales this normalized radius for composition. At either endpoint, the 3D cross-section contracts to a point.
+Open the [live experience](https://rajarshi-labs.github.io/NEURALVERSE/) in a desktop browser with WebGL 2 enabled. A compatible GPU driver is recommended.
 
-A screen cannot display four spatial dimensions directly. NEURALVERSE visualizes them through defined rotations, projections, and cross-sections; it is not a literal view from a human eye that can perceive a fourth spatial direction.
-
-### 3. Time is a separate coordinate
-
-T does not replace W. It selects the event state of the same spatial object:
-
-- A worldline and moving cursor show the selected position on the temporal track.
-- The T slider scrubs between past, present, and future states.
-- Play/Pause animates or holds the selected state.
-- The main tesseract orientation and temporal echoes are deterministic functions of T. Pausing T holds the main geometric pose while slower ambient plasma and background effects continue.
-- Playback moves smoothly from past to future and back.
-
-This is an authored temporal visualization—not a physical time-travel mechanism or a claim that other moments can be accessed as places.
-
-## Controls
+### Controls
 
 | Environment | Input | Action |
 |---|---|---|
 | Black-hole approach | Drag | Orbit the observer |
 | Black-hole approach | Scroll | Approach or retreat |
-| Black-hole approach | Cross Horizon button / E | Enter the 4D environment when close enough |
-| 4D environment | W slider | Change the spatial hypersphere cross-section |
-| 4D environment | T slider | Scrub the selected event state |
+| Black-hole approach | E | Enter the 4D environment when close enough |
+| 4D environment | W slider | Change the spatial cross-section |
+| 4D environment | T slider | Scrub the temporal state |
 | 4D environment | Play / Pause | Animate or hold T |
-| 4D environment | W A S D | Fly through the scene |
-| 4D environment | Drag | Look around |
-| 4D environment | Scroll | Move along the view direction |
-| 4D environment | Enter Volume button / V | Glide into the current 3D hypersphere cross-section |
-| 4D environment | Exit Volume / V | Return to the exterior view |
-| 4D environment | Center View / C | Recenter the exterior camera |
-| Either | Backspace | Return to the black-hole scene (from 4D) |
-| Either | R / restart control | Restart the journey |
-| Either | Fullscreen control | Enter or exit fullscreen |
-| 4D environment | MAXIMUM 8K / BALANCED | Change the internal render target |
+| 4D environment | WASD + mouse | Fly and look around |
+| 4D environment | V | Enter or exit the visible volume |
+| 4D environment | C | Center the exterior view |
+| 4D environment | Backspace | Return to the black-hole scene |
+| Either | Fullscreen control | Toggle fullscreen |
 
 ## Run locally
 
-Requirements: **Node.js 22.12+** and npm.
-
-PowerShell:
+**Requirements:** Node.js 22.12 or later and npm.
 
 ```powershell
 git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
@@ -88,85 +75,68 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open the localhost URL printed by Vite.
+Open the local URL printed by Vite.
 
-To run the checks locally:
+### Quality checks
 
 ```powershell
 npm.cmd run typecheck
 npm.cmd test
+npm.cmd run validate:shaders
 npm.cmd run build
 ```
 
-The extra shader validation command, `npm.cmd run validate:shaders`, requires `glslangValidator` from the Khronos GLSL reference compiler. GitHub Actions installs `glslang-tools` and runs this check automatically.
+The shader validation command requires `glslangValidator` from the Khronos GLSL reference compiler. GitHub Actions installs it automatically and runs shader validation, type checking, unit tests, and a production build.
 
-## Rendering
+## Rendering and performance
 
-The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320** (33.18 megapixels) in both environments. The actual target is limited by the WebGL device's reported texture, renderbuffer, and viewport limits. The live dimensions are shown in the interface.
+The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**. The actual size is capped by the WebGL device's texture, renderbuffer, and viewport limits. This is an internal render target—not a guarantee of native 8K display output. The monitor's physical resolution still determines the final displayed image.
 
-The 4D volume shader integrates 72 samples per visible ray, with domain-warped cloud density, sparse filaments, directional scattering, and self-emission. The scene also uses an atmospheric halo, procedural light shafts, nebula, temporal echoes, selective bloom, and subtle cinematic grading.
+The volumetric-style shader uses 72 samples per visible ray. High render targets can increase GPU memory use and reduce frame rate. Use **BALANCED** on devices that struggle with the maximum preset.
 
-This is an intentionally demanding real-time setting. A high internal render target is not the same as native 8K display output: the final image is limited by the monitor's physical resolution. Large render targets can exhaust browser/GPU memory or reduce frame rate; use **BALANCED** if the browser becomes unstable.
+## Scientific scope and limitations
 
-## Validation and release status
+NEURALVERSE is an interactive scientific-fiction visualization, not a validated astrophysics simulator.
 
-GitHub Actions checks:
+- The black-hole scene is a **Schwarzschild-inspired visual approximation**. It is not a complete general-relativity solver, a Kerr rotating-black-hole model, or the proprietary DNGR renderer used for *Interstellar*.
+- A 2D display cannot show four spatial dimensions directly. The fourth coordinate is represented through mathematical rotations, projections, and cross-sections.
+- T is an authored event-state parameter, not a physical time-travel mechanism.
+- Shader compilation and CI success do not prove identical output across browsers, GPUs, and graphics drivers.
 
-1. GLSL shader-pair compilation with `glslangValidator`.
-2. TypeScript typecheck.
-3. Unit tests for tesseract topology, 4D rotations, projection, and hypersphere slices.
-4. Production Vite build.
+See [Scientific scope](docs/SCIENTIFIC_SCOPE.md), [Graphics methods](docs/GRAPHICS.md), and [Verification status](docs/VERIFICATION.md) for the assumptions and release limits.
 
-These checks validate source, geometry math, shader syntax under the validator, and the production bundle. They do **not** certify the visual output or performance on every browser/GPU driver, nor do they prove the artistic approximations are physically exact. A final real-browser review is required before describing the experience as production-ready.
-
-## Project structure
+## Repository layout
 
 ```text
 src/
   App.tsx
+  main.tsx
   spacetime/
-    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and temporal UI
-    SchwarzschildShader.ts    Black-hole and accretion-disk shader
-    TesseractWorld.ts         4D geometry, hypersphere and event-time field
-    SpacetimeExperience.css   Immersive overlay and responsive controls
-    TesseractWorld.test.ts    Tesseract topology, rotations and slice tests
+    SpacetimeExperience.tsx
+    SpacetimeExperience.css
+    SchwarzschildShader.ts
+    TesseractWorld.ts
+    TesseractWorld.test.ts
 docs/
-  SCIENTIFIC_SCOPE.md         Coordinate model and scientific limitations
+  ARCHITECTURE.md
+  GRAPHICS.md
+  ROADMAP.md
+  SCIENTIFIC_SCOPE.md
+  VERIFICATION.md
 scripts/
-  validate-shaders.mjs       GLSL compile-validation runner
+  validate-shaders.mjs
 ```
 
-## Scientific scope
+The earlier neural-network workspace and training modules remain in the source history/tree but are not mounted by the current spacetime application entry point.
 
-See [docs/SCIENTIFIC_SCOPE.md](docs/SCIENTIFIC_SCOPE.md) for the coordinate model, mathematical assumptions, projection method, black-hole limitations, and recommended presentation settings.
+## Branches
 
-## Publishing with a branch
-
-This project can be published through a dedicated `gh-pages` branch. The source code remains on `spacetime-experience`; only the compiled static website is pushed to `gh-pages`.
-
-From the repository root in Windows PowerShell:
-
-```powershell
-git switch spacetime-experience
-git pull origin spacetime-experience
-npm.cmd install
-npm.cmd run build -- --base=/NEURALVERSE/
-New-Item -Path .\dist\.nojekyll -ItemType File -Force
-npx.cmd --yes gh-pages -d dist -b gh-pages --dotfiles
-```
-
-Then open **Settings → Pages** and set:
-
-- **Source:** Deploy from a branch
-- **Branch:** `gh-pages`
-- **Folder:** `/(root)`
-
-Click **Save**. The project site will be served at `https://rajarshi-labs.github.io/NEURALVERSE/`.
-
-Build with the `/NEURALVERSE/` base path: this is a repository project site, not a user site at the domain root. Rebuild and republish whenever the source branch changes. The `gh-pages` package copies the contents of `dist` to the publishing branch; it does not copy your source code.
-
-This removes the repository's custom artifact-deployment workflow. GitHub Pages still performs its own deployment workflow behind the scenes for branch publishing; that is normal platform behavior.
+| Branch | Purpose |
+|---|---|
+| `main` | Preserved baseline; not replaced by the experimental release candidate |
+| `spacetime-experience` | Active source branch for the current experience |
+| `gh-pages` | Generated static website artifact only |
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Released under the [MIT License](LICENSE).
