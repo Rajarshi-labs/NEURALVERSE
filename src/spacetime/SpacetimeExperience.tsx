@@ -386,7 +386,7 @@ void main() {
           tesseract.camera.position.set(
             1.05 * parallax,
             1.35 - 1.05 * eased + 0.22 * parallax,
-            38 - 18 * eased,
+            38 - 20.5 * eased,
           );
           tesseract.camera.lookAt(0, 0, 0);
           if (entryProgress >= 1) {
