@@ -671,8 +671,10 @@ void main() {
               <span>V <b>{insideVolume ? 'EXIT VOLUME' : 'ENTER VOLUME'}</b></span><i />
               <span>C <b>CENTER VIEW</b></span><i />
               <button
+                className="spacetime-volume-button"
                 onClick={toggleVolumeView}
                 disabled={!insideVolume && Math.abs(timeSlice) >= 0.999}
+                aria-pressed={insideVolume}
                 title="Move into or out of the visible 3D hypersphere cross-section"
               >
                 {insideVolume ? 'EXIT VOLUME' : 'ENTER VOLUME'}
