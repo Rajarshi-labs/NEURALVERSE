@@ -299,8 +299,8 @@ void main() {
           renderPass.camera = blackHoleCamera;
         } else {
           // Start outside the first frame and look down the receding corridor.
-          tesseract.camera.position.set(0, 0.25, 8);
-          tesseract.camera.lookAt(0, 0, -165);
+          tesseract.camera.position.set(0, 0.15, 20);
+          tesseract.camera.lookAt(0, 0, 0);
           tesseract.controls.enabled = true;
           bloom.strength = 0.16;
           renderPass.scene = tesseract.scene;
@@ -388,7 +388,7 @@ void main() {
         <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
         <p>{phase === 'approach'
           ? 'A distant observer. A field of stars. A black hole bending the light of the universe.'
-          : 'Move through projected cross-sections of a rotating hypercube. Each slice reveals another view of the same four-dimensional object.'}</p>
+          : 'Explore a projected tesseract and move a three-dimensional hypersphere cross-section through the fourth spatial coordinate, w.'}</p>
       </section>
 
       {phase === 'approach' && (
@@ -400,7 +400,7 @@ void main() {
 
       {phase === 'tesseract' && (
         <div className="spacetime-time-control">
-          <div><span>W-COORDINATE / CROSS-SECTION</span><strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong></div>
+          <div><span>W-COORDINATE / HYPERSPHERE SLICE</span><strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong></div>
           <input
             aria-label="Four-dimensional cross-section"
             type="range"
@@ -410,7 +410,7 @@ void main() {
             value={timeSlice}
             onChange={(event) => setTimeSlice(Number(event.target.value))}
           />
-          <small>MOVE THE SLICE THROUGH THE HYPERCUBE</small>
+          <small>MOVE THROUGH THE FOURTH SPATIAL AXIS</small>
         </div>
       )}
 
