@@ -162,6 +162,7 @@ const sphereFragmentShader = `
 precision highp float;
 uniform float uTime;
 uniform float uSlice;
+uniform float uEventTime;
 varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
 varying vec3 vViewPosition;
@@ -187,14 +188,15 @@ void main() {
   float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.65);
   float longitude = atan(vLocalPosition.z, vLocalPosition.x);
   float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
-  float flow = noise3(vLocalPosition * 5.4 + vec3(0.0, uTime * 0.025, uSlice * 2.0));
-  float filaments = sin(longitude * 13.0 + latitude * 8.0 - uTime * 0.18 + flow * 3.5);
+  float flow = noise3(vLocalPosition * 5.4 + vec3(uEventTime * 3.0, uTime * 0.025, uSlice * 2.0));
+  float filaments = sin(longitude * 13.0 + latitude * 8.0 - uTime * 0.18 + uEventTime * 2.4 + flow * 3.5);
   float structure = smoothstep(-0.65, 0.78, filaments + (flow - 0.5) * 1.4);
   vec3 deepTeal = vec3(0.018, 0.12, 0.17);
   vec3 glacial = vec3(0.12, 0.52, 0.62);
   vec3 paleGold = vec3(0.74, 0.52, 0.31);
   vec3 color = mix(deepTeal, glacial, 0.34 + structure * 0.5);
-  color = mix(color, paleGold, fresnel * 0.6 + structure * 0.08);
+  float temporalPhase = 0.5 + 0.5 * sin(uEventTime * 3.14159 + longitude * 2.0);
+  color = mix(color, paleGold, fresnel * 0.6 + structure * 0.08 + temporalPhase * 0.08);
   float alpha = 0.035 + fresnel * 0.48 + structure * fresnel * 0.11;
   float innerGlow = pow(max(0.0, 1.0 - length(vLocalPosition)), 2.0);
   color += vec3(0.025, 0.12, 0.16) * innerGlow;
@@ -222,8 +224,11 @@ export class TesseractWorld {
   private readonly cellIndexMaps: number[][] = [];
   private readonly hypersphere: THREE.Mesh;
   private readonly hypersphereWire: THREE.LineSegments;
-  private readonly hypersphereUniforms: { uTime: { value: number }; uSlice: { value: number } };
+  private readonly hypersphereUniforms: { uTime: { value: number }; uSlice: { value: number }; uEventTime: { value: number } };
   private readonly orbitRings: THREE.Group;
+  private readonly temporalTrack: THREE.Group;
+  private readonly temporalCursor: THREE.Mesh;
+  private readonly temporalCursorHalo: THREE.Mesh;
   private readonly starfield: THREE.Points;
   private readonly dust: THREE.Points;
   private readonly terminal: THREE.Group;
@@ -327,6 +332,7 @@ export class TesseractWorld {
     this.hypersphereUniforms = {
       uTime: { value: 0 },
       uSlice: { value: 0 },
+      uEventTime: { value: 0 },
     };
     const shellMaterial = new THREE.ShaderMaterial({
       uniforms: this.hypersphereUniforms,
@@ -371,6 +377,59 @@ export class TesseractWorld {
     ringC.rotation.set(Math.PI * 0.34, Math.PI * 0.22, Math.PI * 0.42);
     this.orbitRings.add(ringA, ringB, ringC);
     this.scene.add(this.orbitRings);
+
+    // Time is a separate coordinate from the spatial W-slice. This event
+    // track visualizes a sequence of states of the same 4D spatial object.
+    this.temporalTrack = new THREE.Group();
+    this.temporalTrack.rotation.set(0.72, 0.16, -0.12);
+    const timePath = new THREE.Mesh(
+      new THREE.TorusGeometry(8.15, 0.012, 8, 320),
+      new THREE.MeshBasicMaterial({
+        color: 0x8daeb2,
+        transparent: true,
+        opacity: 0.32,
+        toneMapped: false,
+        depthWrite: false,
+      }),
+    );
+    timePath.scale.set(1, 0.64, 1);
+    this.temporalTrack.add(timePath);
+
+    const markerGeometry = new THREE.SphereGeometry(0.045, 12, 10);
+    const markerMaterial = new THREE.MeshBasicMaterial({
+      color: 0x799ca8,
+      transparent: true,
+      opacity: 0.72,
+      toneMapped: false,
+    });
+    for (let index = 0; index < 17; index += 1) {
+      const angle = (index / 16) * Math.PI * 2;
+      const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+      marker.position.set(8.15 * Math.cos(angle), 5.22 * Math.sin(angle), 0);
+      const major = index % 4 === 0;
+      marker.scale.setScalar(major ? 1.65 : 0.78);
+      this.temporalTrack.add(marker);
+    }
+
+    this.temporalCursor = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 24, 18),
+      new THREE.MeshBasicMaterial({
+        color: 0xf0c58d,
+        toneMapped: false,
+      }),
+    );
+    this.temporalCursorHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.009, 8, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xd6ae7c,
+        transparent: true,
+        opacity: 0.8,
+        toneMapped: false,
+      }),
+    );
+    this.temporalCursorHalo.rotation.x = Math.PI * 0.5;
+    this.temporalTrack.add(this.temporalCursor, this.temporalCursorHalo);
+    this.scene.add(this.temporalTrack);
 
     // A distant luminous aperture gives the environment a navigable destination.
     this.terminal = new THREE.Group();
@@ -444,8 +503,11 @@ export class TesseractWorld {
     this.controls.enabled = false;
   }
 
-  update(elapsed: number, timeSlice: number) {
-    const time = elapsed;
+  update(elapsed: number, timeSlice: number, eventTime: number) {
+    const t = THREE.MathUtils.clamp(eventTime, -1, 1);
+    // Continuous motion gives the field life; eventTime selects a distinct
+    // historical/future state independently of the spatial W-coordinate.
+    const time = elapsed * 0.035 + t * Math.PI * 1.6;
     const xwPhase = 0.10 + Math.sin(time * 0.10) * 0.035;
     const ywPhase = 0.08 + Math.sin(time * 0.085 + 1.1) * 0.030;
     const zwPhase = 0.06 + Math.sin(time * 0.075 + 2.0) * 0.025;
@@ -485,9 +547,17 @@ export class TesseractWorld {
     this.hypersphereWire.scale.setScalar(sliceRadius * 1.003);
     this.hypersphereUniforms.uTime.value = elapsed;
     this.hypersphereUniforms.uSlice.value = normalizedW;
+    this.hypersphereUniforms.uEventTime.value = t;
 
     this.orbitRings.rotation.y = time * 0.018;
     this.orbitRings.rotation.z = Math.sin(time * 0.12) * 0.035;
+    this.temporalTrack.rotation.z = -0.12 + elapsed * 0.006;
+    const eventAngle = (t + 1) * Math.PI;
+    const eventX = 8.15 * Math.cos(eventAngle);
+    const eventY = 5.22 * Math.sin(eventAngle);
+    this.temporalCursor.position.set(eventX, eventY, 0.035);
+    this.temporalCursorHalo.position.copy(this.temporalCursor.position);
+    this.temporalCursorHalo.rotation.z = elapsed * 0.32;
     this.terminal.rotation.z = Math.sin(time * 0.14) * 0.035;
     this.starfield.rotation.y = elapsed * 0.00045;
     this.dust.rotation.y = elapsed * 0.009;
@@ -519,6 +589,12 @@ export class TesseractWorld {
     this.hypersphereWire.geometry.dispose();
     (this.hypersphereWire.material as THREE.Material).dispose();
 
+    this.temporalTrack.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        (object.material as THREE.Material).dispose();
+      }
+    });
     this.orbitRings.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
