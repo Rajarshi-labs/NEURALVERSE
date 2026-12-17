@@ -188,7 +188,14 @@ export default function SpacetimeExperience() {
     let tesseract: TesseractWorld;
     try {
       tesseract = new TesseractWorld(renderer.domElement);
-      spatialViewResetRef.current = () => tesseract.resetView();
+      spatialViewResetRef.current = () => {
+        // A manual recenter supersedes the automatic entrance camera move.
+        tesseractEntryActive = false;
+        tesseractEntryStart = null;
+        setSceneReady(true);
+        sceneReadyRef.current = true;
+        tesseract.resetView();
+      };
       spatialViewEnterRef.current = (normalizedW) => tesseract.enterVolume(normalizedW);
     } catch (error) {
       console.error('NEURALVERSE could not construct the four-dimensional environment.', error);
