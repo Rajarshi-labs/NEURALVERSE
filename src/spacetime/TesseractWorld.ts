@@ -357,7 +357,7 @@ export class TesseractWorld {
       const distanceFromSelected = Math.abs(w - timeSlice);
       const emphasis = Math.exp(-distanceFromSelected * 2.35);
       const projected = baseVertices.map((vertex) => {
-        const rotated = rotate4D(vertex, time, activation, gradient, loss);
+        const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase);
         const point = project4D(rotated, 2.05);
         point.z += zOffset;
         return point;
