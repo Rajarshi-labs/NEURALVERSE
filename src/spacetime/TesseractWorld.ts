@@ -46,29 +46,6 @@ export function makeCubeEdges(): Edge[] {
   return edges;
 }
 
-function makeCubeFaces(): number[][] {
-  const faces: number[][] = [];
-  for (let fixedAxis = 0; fixedAxis < 3; fixedAxis += 1) {
-    const otherAxes = [0, 1, 2].filter((axis) => axis !== fixedAxis);
-    for (let fixedValue = 0; fixedValue < 2; fixedValue += 1) {
-      const vertexIndex = (a: number, b: number) => {
-        const bits = [0, 0, 0];
-        bits[fixedAxis] = fixedValue;
-        bits[otherAxes[0]] = a;
-        bits[otherAxes[1]] = b;
-        return bits[0] + (bits[1] << 1) + (bits[2] << 2);
-      };
-      faces.push([
-        vertexIndex(0, 0),
-        vertexIndex(1, 0),
-        vertexIndex(1, 1),
-        vertexIndex(0, 1),
-      ]);
-    }
-  }
-  return faces;
-}
-
 function rotatePlane(point: number[], a: number, b: number, angle: number): number[] {
   const output = [...point];
   const cosine = Math.cos(angle);
@@ -163,62 +140,82 @@ precision highp float;
 uniform float uTime;
 uniform float uSlice;
 uniform float uEventTime;
+uniform vec3 uCameraLocal;
 varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
 varying vec3 vViewPosition;
 
-float hash3(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.x + p.y) * p.z);
+float fieldNoise(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
-float noise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = hash3(i);
-  float b = hash3(i + vec3(1.0, 0.0, 0.0));
-  float c = hash3(i + vec3(0.0, 1.0, 0.0));
-  float d = hash3(i + vec3(1.0, 1.0, 0.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
+
 void main() {
+  // Reconstruct the complete camera ray through the unit sphere and integrate
+  // its interior density. This produces a volume, not a wireframe surface.
+  vec3 rayOrigin = uCameraLocal;
+  vec3 rayDirection = normalize(vLocalPosition - rayOrigin);
+  float b = dot(rayOrigin, rayDirection);
+  float c = dot(rayOrigin, rayOrigin) - 1.0;
+  float discriminant = b * b - c;
+  if (discriminant <= 0.0) discard;
+
+  float root = sqrt(discriminant);
+  float tNear = -b - root;
+  float tFar = -b + root;
+  float tStart = max(tNear, 0.0);
+  float segmentLength = max(0.0, tFar - tStart);
+  if (segmentLength <= 0.0001) discard;
+
+  vec3 accumulatedLight = vec3(0.0);
+  float transmittance = 1.0;
+  const int VOLUME_STEPS = 9;
+  float stepLength = segmentLength / float(VOLUME_STEPS);
+
+  for (int i = 0; i < VOLUME_STEPS; i++) {
+    float distanceAlongRay = tStart + (float(i) + 0.5) * stepLength;
+    vec3 p = rayOrigin + rayDirection * distanceAlongRay;
+
+    // Domain-warped fields create layered plasma clouds and filaments.
+    float warpA = sin(p.y * 2.8 + uTime * 0.12 + uEventTime * 2.1);
+    float warpB = cos(p.z * 3.1 - uTime * 0.09 + uSlice * 3.0);
+    vec3 q = p * 3.65 + vec3(warpA, warpB, warpA - warpB) * 0.62;
+    float broad = sin(q.x * 1.9 + q.y * 0.72) * cos(q.z * 1.65 - q.y * 0.55);
+    float fine = sin(q.x * 4.6 - q.z * 3.1 + uEventTime * 2.7)
+               * cos(q.y * 4.1 + q.z * 2.4 - uTime * 0.14);
+    float strands = pow(max(0.0, 0.5 + 0.5 * sin(
+      atan(p.z, p.x) * 13.0 + p.y * 8.0 + broad * 3.5 + uEventTime * 2.2
+    )), 5.0);
+    float density = clamp(0.28 + broad * 0.11 + fine * 0.075 + strands * 0.38, 0.06, 0.88);
+    density *= smoothstep(1.04, 0.18, length(p));
+
+    vec3 deep = vec3(0.004, 0.014, 0.026);
+    vec3 teal = vec3(0.018, 0.15, 0.20);
+    vec3 cyan = vec3(0.07, 0.37, 0.45);
+    vec3 warm = vec3(0.56, 0.36, 0.20);
+    float cloudMix = clamp(0.36 + broad * 0.24 + fine * 0.13, 0.0, 1.0);
+    vec3 sampleColor = mix(deep, teal, cloudMix);
+    sampleColor = mix(sampleColor, cyan, strands * 0.55);
+    sampleColor = mix(sampleColor, warm, strands * 0.14 + max(0.0, p.y) * 0.025);
+
+    float sampleAlpha = 1.0 - exp(-density * stepLength * 0.92);
+    accumulatedLight += transmittance * sampleColor * sampleAlpha;
+    transmittance *= 1.0 - sampleAlpha;
+  }
+
   vec3 N = normalize(vViewNormal);
   vec3 V = normalize(vViewPosition);
   float ndv = max(0.0, dot(N, V));
-  float fresnel = pow(1.0 - ndv, 2.35);
-  float longitude = atan(vLocalPosition.z, vLocalPosition.x);
-  float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
-  vec3 flowPosition = vLocalPosition * 4.2
-    + vec3(uEventTime * 2.8, uTime * 0.018, uSlice * 1.4);
-  float cloudA = noise3(flowPosition);
-  float cloudB = noise3(vLocalPosition * 11.5 + vec3(-uTime * 0.025, uEventTime * 4.0, 5.3));
-  float filamentA = sin(longitude * 19.0 + latitude * 13.0 - uTime * 0.14 + cloudA * 7.0 + uEventTime * 3.0);
-  float filamentB = sin(longitude * 37.0 - latitude * 21.0 + uTime * 0.09 + cloudB * 6.0);
-  float filaments = pow(max(0.0, 0.5 + 0.5 * filamentA), 5.0);
-  float fineFilaments = pow(max(0.0, 0.5 + 0.5 * filamentB), 8.0);
-  float cloudStructure = smoothstep(0.20, 0.82, cloudA * 0.68 + cloudB * 0.32);
+  float rim = pow(1.0 - ndv, 3.0);
+  float softRim = pow(1.0 - ndv, 6.0);
+  vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
+  float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 36.0);
 
-  vec3 abyss = vec3(0.006, 0.023, 0.041);
-  vec3 ocean = vec3(0.018, 0.17, 0.23);
-  vec3 ion = vec3(0.08, 0.48, 0.59);
-  vec3 champagne = vec3(0.76, 0.52, 0.30);
-  vec3 color = mix(abyss, ocean, 0.22 + cloudStructure * 0.48);
-  color = mix(color, ion, fresnel * 0.62 + filaments * 0.17);
-  color += vec3(0.04, 0.21, 0.28) * filaments * (0.32 + cloudA);
-  color += vec3(0.13, 0.31, 0.36) * fineFilaments * 0.30;
-  float temporalEdge = 0.5 + 0.5 * sin(uEventTime * 3.14159 + longitude * 2.2);
-  color = mix(color, champagne, fresnel * 0.18 + temporalEdge * fresnel * 0.12);
-
-  vec3 lightDirection = normalize(vec3(-0.45, 0.72, 0.52));
-  float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 42.0);
-  float rim = pow(1.0 - ndv, 4.2);
-  color += vec3(0.40, 0.62, 0.68) * specular * 0.34;
-  color += vec3(0.04, 0.23, 0.34) * rim * 0.65;
-
-  float alpha = 0.025 + fresnel * 0.46 + cloudStructure * 0.055
-    + filaments * fresnel * 0.16 + fineFilaments * 0.025;
-  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.72));
+  vec3 color = accumulatedLight * 2.15;
+  color += vec3(0.018, 0.10, 0.14) * rim * 0.76;
+  color += vec3(0.20, 0.40, 0.45) * softRim * 0.52;
+  color += vec3(0.62, 0.72, 0.68) * specular * 0.24;
+  color = max(color, vec3(0.002, 0.006, 0.012));
+  gl_FragColor = vec4(color, 1.0);
 }
 `;
 
@@ -266,16 +263,16 @@ void main() {
   float broad = fbm2(p * 3.0 + vec2(drift, -drift * 0.37));
   float detail = fbm2(p * 8.0 + vec2(-drift * 0.55, drift));
   float filament = pow(max(0.0, sin((p.x * 5.2 + p.y * 2.7 + broad * 4.5) * 3.14159)), 3.0);
-  float cloud = smoothstep(0.40, 0.78, broad * 0.75 + detail * 0.28 + filament * 0.16);
+  float cloud = smoothstep(0.49, 0.84, broad * 0.70 + detail * 0.24 + filament * 0.10);
   float mask = exp(-dot(p * vec2(0.72, 1.1), p * vec2(0.72, 1.1)) * 1.2);
   vec3 navy = vec3(0.002, 0.006, 0.014);
   vec3 blue = vec3(0.008, 0.035, 0.075);
   vec3 teal = vec3(0.012, 0.075, 0.095);
   vec3 amber = vec3(0.085, 0.040, 0.020);
   vec3 color = navy;
-  color += blue * cloud * mask * 1.7;
-  color += teal * smoothstep(0.48, 0.82, detail) * mask * 0.8;
-  color += amber * smoothstep(0.58, 0.86, broad + filament * 0.12) * mask * 0.38;
+  color += blue * cloud * mask * 0.58;
+  color += teal * smoothstep(0.52, 0.86, detail) * mask * 0.28;
+  color += amber * smoothstep(0.62, 0.90, broad + filament * 0.08) * mask * 0.10;
   float vignette = 1.0 - smoothstep(0.18, 1.12, length(p * vec2(0.8, 1.1)));
   color *= 0.52 + vignette * 0.48;
   gl_FragColor = vec4(color, 1.0);
@@ -312,8 +309,8 @@ void main() {
   float turbulence = beamNoise(vec3(vUv * 28.0, uTime * 0.12));
   float filaments = 0.72 + 0.28 * sin(vUv.x * 74.0 + vUv.y * 19.0 - uTime * 0.7 + uEventTime * 2.8);
   float density = edgeFade * axialFade * filaments * (0.62 + turbulence * 0.38);
-  float alpha = density * 0.21;
-  vec3 color = uTint * (1.75 + turbulence * 0.60);
+  float alpha = density * 0.105;
+  vec3 color = uTint * (1.15 + turbulence * 0.32);
   gl_FragColor = vec4(color, alpha);
 }
 `;
@@ -325,16 +322,15 @@ export class TesseractWorld {
 
   private readonly hypercubeVertices = makeHypercubeVertices();
   private readonly hypercubeEdges = makeHypercubeEdges();
-  private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
-  private readonly edgeGeometry = new THREE.CylinderGeometry(0.011, 0.011, 1, 10, 1, false);
-  private readonly nodeGeometry = new THREE.SphereGeometry(0.064, 20, 16);
+  private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 12, 1, false);
+  private readonly nodeGeometry = new THREE.SphereGeometry(0.046, 20, 16);
   private readonly edgeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 0.58,
     roughness: 0.24,
     emissive: 0x1a4657,
-    emissiveIntensity: 0.72,
+    emissiveIntensity: 1.15,
     toneMapped: false,
   });
   private readonly nodeMaterial = new THREE.MeshStandardMaterial({
@@ -342,22 +338,18 @@ export class TesseractWorld {
     metalness: 0.36,
     roughness: 0.19,
     emissive: 0x315b68,
-    emissiveIntensity: 0.95,
+    emissiveIntensity: 1.25,
     toneMapped: false,
   });
   private readonly tesseractEdges: THREE.InstancedMesh;
   private readonly tesseractNodes: THREE.InstancedMesh;
-  private readonly cellMeshes: THREE.Mesh[] = [];
-  private readonly cellGeometries: THREE.BufferGeometry[] = [];
-  private readonly cellIndexMaps: number[][] = [];
   private readonly hypersphere: THREE.Mesh;
-  private readonly hypersphereWire: THREE.LineSegments;
-  private readonly hypersphereUniforms: { uTime: { value: number }; uSlice: { value: number }; uEventTime: { value: number } };
+  private readonly hypersphereUniforms: { uTime: { value: number }; uSlice: { value: number }; uEventTime: { value: number }; uCameraLocal: { value: THREE.Vector3 } };
   private readonly orbitRings: THREE.Group;
   private readonly temporalTrack: THREE.Group;
   private readonly temporalCursor: THREE.Mesh;
   private readonly temporalCursorHalo: THREE.Mesh;
-  private readonly temporalEchoes: Array<{ edges: THREE.InstancedMesh; nodes: THREE.InstancedMesh }> = [];
+  private readonly temporalEchoes: THREE.InstancedMesh[] = [];
   private readonly temporalEchoMaterials: THREE.Material[] = [];
   private readonly volumetricBeams: THREE.Mesh[] = [];
   private readonly beamUniforms: Array<{ uTime: { value: number }; uEventTime: { value: number }; uTint: { value: THREE.Color } }> = [];
@@ -370,11 +362,12 @@ export class TesseractWorld {
   private readonly cold = new THREE.Color(0x7bb7c6);
   private readonly warm = new THREE.Color(0xe0bc89);
   private readonly color = new THREE.Color();
+  private readonly cameraWorldPosition = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
-    this.scene.fog = new THREE.FogExp2(0x030812, 0.0011);
-    this.camera.position.set(0, 0.15, 20);
+    this.scene.fog = new THREE.FogExp2(0x030812, 0.00055);
+    this.camera.position.set(0, 0.12, 18);
 
     // Broad, slow nebula layers establish depth without filling the frame with UI-like stars.
     this.nebulaUniforms = {
@@ -395,7 +388,7 @@ export class TesseractWorld {
     this.scene.add(this.nebula);
     this.camera.lookAt(0, 0, 0);
 
-    this.scene.add(new THREE.AmbientLight(0x7894a6, 0.36));
+    this.scene.add(new THREE.AmbientLight(0x7894a6, 0.23));
     const keyLight = new THREE.PointLight(0x77c4d4, 38, 65, 1.8);
     keyLight.position.set(-8, 7, 10);
     const warmLight = new THREE.PointLight(0xd4a675, 22, 52, 1.7);
@@ -448,9 +441,16 @@ export class TesseractWorld {
     this.tesseractEdges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.hypercubeEdges.forEach(([a, b], index) => {
       const difference = a ^ b;
-      const isWEdge = difference === 8;
-      this.color.copy(isWEdge ? this.warm : this.cold);
-      this.color.multiplyScalar(isWEdge ? 1.75 : 0.78);
+      if (difference === 8) {
+        // The eight W-axis connectors are the key visual cue for the 4D link.
+        this.color.set(0xe8c28e).multiplyScalar(1.18);
+      } else if (a >= 8) {
+        // Outer cube: pale glacial metal.
+        this.color.set(0xb2d9d9).multiplyScalar(1.05);
+      } else {
+        // Inner cube: darker teal, distinct from the outer frame.
+        this.color.set(0x477f94).multiplyScalar(0.82);
+      }
       this.tesseractEdges.setColorAt(index, this.color);
     });
     if (this.tesseractEdges.instanceColor) {
@@ -473,111 +473,49 @@ export class TesseractWorld {
     }
     this.scene.add(this.tesseractNodes);
 
-    // Temporal afterimages: three earlier states trail the live 4D projection.
-    // Their low-opacity geometry is separate from the W cross-section control.
-    [0.115, 0.068, 0.038].forEach((opacity, index) => {
-      const echoEdgeMaterial = new THREE.MeshBasicMaterial({
-        color: index === 0 ? 0x5796a9 : 0x416b82,
+    // Two spatially offset temporal silhouettes show earlier orientations
+    // without adding a stack of overlapping wireframe cages.
+    [
+      { opacity: 0.082, color: 0x67a9bd },
+      { opacity: 0.036, color: 0xc4a078 },
+    ].forEach(({ opacity, color }) => {
+      const material = new THREE.MeshBasicMaterial({
+        color,
         transparent: true,
         opacity,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
       });
-      const echoNodeMaterial = new THREE.MeshBasicMaterial({
-        color: 0xd0b18a,
-        transparent: true,
-        opacity: opacity * 0.82,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      });
-      const edges = new THREE.InstancedMesh(this.edgeGeometry, echoEdgeMaterial, this.hypercubeEdges.length);
-      const nodes = new THREE.InstancedMesh(this.nodeGeometry, echoNodeMaterial, this.hypercubeVertices.length);
+      const edges = new THREE.InstancedMesh(this.edgeGeometry, material, this.hypercubeEdges.length);
       edges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      nodes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.temporalEchoes.push({ edges, nodes });
-      this.temporalEchoMaterials.push(echoEdgeMaterial, echoNodeMaterial);
-      this.scene.add(edges, nodes);
+      this.temporalEchoes.push(edges);
+      this.temporalEchoMaterials.push(material);
+      this.scene.add(edges);
     });
-
-    // A tesseract has eight cubic cells. Each cell is rendered as a subtle
-    // translucent 3D boundary, rather than as a stack of unrelated boxes.
-    for (let axis = 0; axis < 4; axis += 1) {
-      for (const fixedSign of [-1, 1]) {
-        const localToGlobal = cellVertexIndices(axis, fixedSign);
-        const triangleIndices: number[] = [];
-        this.cubeFaces.forEach((face) => {
-          triangleIndices.push(
-            localToGlobal[face[0]], localToGlobal[face[1]], localToGlobal[face[2]],
-            localToGlobal[face[0]], localToGlobal[face[2]], localToGlobal[face[3]],
-          );
-        });
-        this.cellIndexMaps.push(triangleIndices);
-
-        const geometry = new THREE.BufferGeometry();
-        const positions = new Float32Array(triangleIndices.length * 3);
-        geometry.setAttribute(
-          'position',
-          new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage),
-        );
-        geometry.computeVertexNormals();
-
-        const baseColor = axis === 3
-          ? new THREE.Color(fixedSign > 0 ? 0x896c4d : 0x416d7b)
-          : new THREE.Color(axis === 0 ? 0x3c7289 : axis === 1 ? 0x527f8b : 0x61788e);
-        const material = new THREE.MeshStandardMaterial({
-          color: baseColor,
-          emissive: baseColor,
-          emissiveIntensity: 0.12,
-          metalness: 0.30,
-          roughness: 0.34,
-          transparent: true,
-          opacity: axis === 3 ? 0.022 : 0.012,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          toneMapped: false,
-        });
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.frustumCulled = false;
-        this.cellGeometries.push(geometry);
-        this.cellMeshes.push(mesh);
-        this.scene.add(mesh);
-      }
-    }
 
     // A 4D hypersphere sliced at fixed w produces a 3D sphere:
     // r(w) = sqrt(R^2 - w^2). The slider controls w in [-1, +1].
-    const unitSphere = new THREE.SphereGeometry(1, 112, 72);
+    const unitSphere = new THREE.SphereGeometry(1, 128, 80);
     this.hypersphereUniforms = {
       uTime: { value: 0 },
       uSlice: { value: 0 },
       uEventTime: { value: 0 },
+      uCameraLocal: { value: new THREE.Vector3(0, 0, 20) },
     };
     const shellMaterial = new THREE.ShaderMaterial({
       uniforms: this.hypersphereUniforms,
       vertexShader: sphereVertexShader,
       fragmentShader: sphereFragmentShader,
-      transparent: true,
-      depthWrite: false,
+      transparent: false,
+      depthWrite: true,
       side: THREE.FrontSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     });
     this.hypersphere = new THREE.Mesh(unitSphere, shellMaterial);
     this.hypersphere.frustumCulled = false;
+    this.hypersphere.renderOrder = 8;
     this.scene.add(this.hypersphere);
-
-    const wireGeometry = new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 22, 14));
-    const wireMaterial = new THREE.LineBasicMaterial({
-      color: 0x83bdca,
-      transparent: true,
-      opacity: 0.035,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    this.hypersphereWire = new THREE.LineSegments(wireGeometry, wireMaterial);
-    this.hypersphereWire.frustumCulled = false;
-    this.scene.add(this.hypersphereWire);
 
     // One large aperture behind the object gives scale without an atom-like orbit motif.
     this.orbitRings = new THREE.Group();
@@ -752,11 +690,14 @@ export class TesseractWorld {
 
     const projected = this.hypercubeVertices.map((vertex) => {
       const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase);
-      return project4D(rotated, 3.15);
+      return project4D(rotated, 2.92);
     });
 
     this.hypercubeEdges.forEach(([a, b], index) => {
       setCylinderBetween(this.dummy, projected[a], projected[b]);
+      const isWConnector = (a ^ b) === 8;
+      this.dummy.scale.x = isWConnector ? 0.78 : 1.0;
+      this.dummy.scale.z = isWConnector ? 0.78 : 1.0;
       this.dummy.updateMatrix();
       this.tesseractEdges.setMatrixAt(index, this.dummy.matrix);
     });
@@ -769,46 +710,36 @@ export class TesseractWorld {
     });
 
     this.temporalEchoes.forEach((echo, echoIndex) => {
-      const age = (echoIndex + 1) * 0.38;
-      const echoTime = time - age * 1.65;
-      const trailOffset = new THREE.Vector3(-age * 0.95, Math.sin(t * Math.PI + echoIndex * 0.7) * age * 0.34, -age * 0.42);
+      const age = echoIndex === 0 ? 0.62 : 1.18;
+      const echoTime = time - age * 0.72;
+      const trailOffset = new THREE.Vector3(
+        -age * 0.92,
+        age * (echoIndex === 0 ? 0.26 : -0.18),
+        -age * 0.66,
+      );
       const echoProjected = this.hypercubeVertices.map((vertex) => {
-        return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 3.15).add(trailOffset);
+        return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 2.92).add(trailOffset);
       });
-
       this.hypercubeEdges.forEach(([a, b], edgeIndex) => {
         setCylinderBetween(this.dummy, echoProjected[a], echoProjected[b]);
-        this.dummy.scale.x = 0.72;
-        this.dummy.scale.z = 0.72;
+        this.dummy.scale.x = 0.68;
+        this.dummy.scale.z = 0.68;
         this.dummy.updateMatrix();
-        echo.edges.setMatrixAt(edgeIndex, this.dummy.matrix);
+        echo.setMatrixAt(edgeIndex, this.dummy.matrix);
       });
-
-      echoProjected.forEach((position, vertexIndex) => {
-        this.dummy.position.copy(position);
-        this.dummy.scale.setScalar(0.72);
-        this.dummy.updateMatrix();
-        echo.nodes.setMatrixAt(vertexIndex, this.dummy.matrix);
-      });
-      echo.edges.instanceMatrix.needsUpdate = true;
-      echo.nodes.instanceMatrix.needsUpdate = true;
-    });
-
-    this.cellMeshes.forEach((mesh, cellIndex) => {
-      const positions = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const map = this.cellIndexMaps[cellIndex];
-      for (let i = 0; i < map.length; i += 1) {
-        const point = projected[map[i]];
-        positions.setXYZ(i, point.x, point.y, point.z);
-      }
-      positions.needsUpdate = true;
-      mesh.geometry.computeVertexNormals();
+      echo.instanceMatrix.needsUpdate = true;
     });
 
     const normalizedW = THREE.MathUtils.clamp(timeSlice, -1, 1);
     const sliceRadius = 4.15 * hypersphereSliceRadius(normalizedW);
-    this.hypersphere.scale.setScalar(sliceRadius);
-    this.hypersphereWire.scale.setScalar(sliceRadius * 1.003);
+    this.hypersphere.visible = sliceRadius > 0.035;
+    this.hypersphere.scale.setScalar(Math.max(0.001, sliceRadius));
+    this.hypersphere.updateMatrixWorld();
+    if (this.hypersphere.visible) {
+      this.camera.getWorldPosition(this.cameraWorldPosition);
+      this.hypersphere.worldToLocal(this.cameraWorldPosition);
+      this.hypersphereUniforms.uCameraLocal.value.copy(this.cameraWorldPosition);
+    }
     this.hypersphereUniforms.uTime.value = elapsed;
     this.hypersphereUniforms.uSlice.value = normalizedW;
     this.hypersphereUniforms.uEventTime.value = t;
@@ -847,10 +778,7 @@ export class TesseractWorld {
     this.nodeGeometry.dispose();
     this.edgeMaterial.dispose();
     this.nodeMaterial.dispose();
-    this.temporalEchoes.forEach((echo) => {
-      echo.edges.dispose();
-      echo.nodes.dispose();
-    });
+    this.temporalEchoes.forEach((echo) => echo.dispose());
     this.temporalEchoMaterials.forEach((material) => material.dispose());
     this.volumetricBeams.forEach((beam) => {
       (beam.material as THREE.Material).dispose();
@@ -860,14 +788,8 @@ export class TesseractWorld {
     this.tesseractEdges.dispose();
     this.tesseractNodes.dispose();
 
-    this.cellMeshes.forEach((mesh) => {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-    });
     this.hypersphere.geometry.dispose();
     (this.hypersphere.material as THREE.Material).dispose();
-    this.hypersphereWire.geometry.dispose();
-    (this.hypersphereWire.material as THREE.Material).dispose();
 
     this.temporalTrack.traverse((object) => {
       if (object instanceof THREE.Mesh) {
