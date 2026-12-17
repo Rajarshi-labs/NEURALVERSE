@@ -20,6 +20,7 @@ export default function SpacetimeExperience() {
   const [nearHorizon, setNearHorizon] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
   const [cinematicQuality, setCinematicQuality] = useState(true);
+  const [insideVolume, setInsideVolume] = useState(false);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>(phase);
@@ -27,17 +28,20 @@ export default function SpacetimeExperience() {
   const eventTimeRef = useRef(eventTime);
   const timePlayingRef = useRef(timePlaying);
   const cinematicQualityRef = useRef(cinematicQuality);
+  const insideVolumeRef = useRef(insideVolume);
   const resizeSceneRef = useRef<(() => void) | null>(null);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
   const resolutionReadoutRef = useRef<HTMLSpanElement>(null);
   const restartRef = useRef<(() => void) | null>(null);
   const spatialViewResetRef = useRef<(() => void) | null>(null);
+  const spatialViewEnterRef = useRef<((normalizedW: number) => boolean) | null>(null);
 
   phaseRef.current = phase;
   timeSliceRef.current = timeSlice;
   eventTimeRef.current = eventTime;
   timePlayingRef.current = timePlaying;
   cinematicQualityRef.current = cinematicQuality;
+  insideVolumeRef.current = insideVolume;
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
@@ -46,11 +50,15 @@ export default function SpacetimeExperience() {
     eventTimeRef.current = 0;
     setTimePlaying(true);
     timePlayingRef.current = true;
+    setInsideVolume(false);
+    insideVolumeRef.current = false;
   }, []);
 
   const returnToBlackHole = useCallback(() => {
     phaseRef.current = 'approach';
     setPhase('approach');
+    setInsideVolume(false);
+    insideVolumeRef.current = false;
     setTimePlaying(false);
     timePlayingRef.current = false;
   }, []);
@@ -64,11 +72,29 @@ export default function SpacetimeExperience() {
     setTimePlaying(true);
     timePlayingRef.current = true;
     setNearHorizon(false);
+    setInsideVolume(false);
+    insideVolumeRef.current = false;
     restartRef.current?.();
   }, []);
 
   const centerSpatialView = useCallback(() => {
+    setInsideVolume(false);
+    insideVolumeRef.current = false;
     spatialViewResetRef.current?.();
+  }, []);
+
+  const toggleVolumeView = useCallback(() => {
+    if (insideVolumeRef.current) {
+      setInsideVolume(false);
+      insideVolumeRef.current = false;
+      spatialViewResetRef.current?.();
+      return;
+    }
+    const entered = spatialViewEnterRef.current?.(timeSliceRef.current) ?? false;
+    if (entered) {
+      setInsideVolume(true);
+      insideVolumeRef.current = true;
+    }
   }, []);
 
   const toggleCinematicQuality = useCallback(() => {
@@ -153,6 +179,7 @@ export default function SpacetimeExperience() {
     try {
       tesseract = new TesseractWorld(renderer.domElement);
       spatialViewResetRef.current = () => tesseract.resetView();
+      spatialViewEnterRef.current = (normalizedW) => tesseract.enterVolume(normalizedW);
     } catch (error) {
       console.error('NEURALVERSE could not construct the four-dimensional environment.', error);
       setGraphicsError(true);
@@ -353,6 +380,11 @@ void main() {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          (target.isContentEditable || target.closest('input, button, textarea, select'))) {
+        return;
+      }
       if (event.code === 'KeyE' && phaseRef.current === 'approach' && distance < 7.5) {
         introActive = false;
         enterTesseract();
@@ -360,7 +392,9 @@ void main() {
         event.preventDefault();
         returnToBlackHole();
       } else if (event.code === 'KeyC' && phaseRef.current === 'tesseract') {
-        tesseract.resetView();
+        centerSpatialView();
+      } else if (event.code === 'KeyV' && phaseRef.current === 'tesseract') {
+        toggleVolumeView();
       } else if (event.code === 'KeyR') {
         restartExperience();
       }
@@ -417,6 +451,9 @@ void main() {
           // Controls remain locked during the entrance shot to preserve framing.
           tesseract.camera.position.set(0, 1.35, 38);
           tesseract.camera.lookAt(0, 0, 0);
+          eventTimeDirection = 1;
+          setInsideVolume(false);
+          insideVolumeRef.current = false;
           tesseract.controls.enabled = false;
           tesseractEntryStart = elapsed;
           tesseractEntryActive = true;
@@ -495,6 +532,7 @@ void main() {
     return () => {
       restartRef.current = null;
       spatialViewResetRef.current = null;
+      spatialViewEnterRef.current = null;
       resizeSceneRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
@@ -512,7 +550,7 @@ void main() {
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
     };
-  }, [enterTesseract, returnToBlackHole, restartExperience]);
+  }, [enterTesseract, returnToBlackHole, restartExperience, centerSpatialView, toggleVolumeView]);
 
   return (
     <main className="spacetime-shell">
@@ -630,7 +668,15 @@ void main() {
               <span>W A S D <b>MOVE</b></span><i />
               <span>DRAG <b>LOOK</b></span><i />
               <span>SCROLL <b>FLY</b></span><i />
+              <span>V <b>{insideVolume ? 'EXIT VOLUME' : 'ENTER VOLUME'}</b></span><i />
               <span>C <b>CENTER VIEW</b></span><i />
+              <button
+                onClick={toggleVolumeView}
+                disabled={!insideVolume && Math.abs(timeSlice) >= 0.999}
+                title="Move into or out of the visible 3D hypersphere cross-section"
+              >
+                {insideVolume ? 'EXIT VOLUME' : 'ENTER VOLUME'}
+              </button>
               <button onClick={centerSpatialView}>CENTER VIEW</button>
               <button onClick={returnToBlackHole}>RETURN TO BLACK HOLE</button>
             </>
