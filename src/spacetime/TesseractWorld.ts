@@ -188,9 +188,11 @@ void main() {
     float turbulentCloud = clamp(0.42 + broad * 0.30 + fine * 0.20, 0.02, 0.98);
     float radius = length(p);
     float boundary = 1.0 - smoothstep(0.50, 1.02, radius);
-    float density = (0.12 + turbulentCloud * 0.34 + filament * 0.70
-      + microFilament * 0.48) * boundary;
-    density = clamp(density, 0.01, 1.30);
+    // Preserve gaps between plasma structures so the interior has readable
+    // dark volume instead of filling to a flat white core.
+    float density = (0.055 + turbulentCloud * 0.19 + filament * 0.46
+      + microFilament * 0.31) * boundary;
+    density = clamp(density, 0.008, 0.88);
 
     vec3 abyss = vec3(0.003, 0.010, 0.022);
     vec3 deepTeal = vec3(0.012, 0.085, 0.13);
@@ -207,11 +209,11 @@ void main() {
     float phaseAngle = max(0.0, dot(-rayDirection, lightDirection));
     float phaseLight = 0.42 + 0.58 * pow(phaseAngle, 2.0);
     float localLight = 0.52 + 0.48 * max(0.0, dot(normalize(p + vec3(0.15, 0.35, 0.10)), lightDirection));
-    vec3 emission = plasma * filament * 2.8
-                  + ice * microFilament * 4.2
-                  + champagne * filament * microFilament * 1.15;
-    vec3 scattered = sampleColor * phaseLight * localLight * 2.15 + emission;
-    float sampleAlpha = 1.0 - exp(-density * stepLength * 1.34);
+    vec3 emission = plasma * filament * 1.35
+                  + ice * microFilament * 1.85
+                  + champagne * filament * microFilament * 0.58;
+    vec3 scattered = sampleColor * phaseLight * localLight * 1.18 + emission;
+    float sampleAlpha = 1.0 - exp(-density * stepLength * 0.92);
     radiance += transmittance * scattered * sampleAlpha;
     transmittance *= 1.0 - sampleAlpha;
   }
@@ -224,10 +226,15 @@ void main() {
   vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
   float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 42.0);
 
-  vec3 color = radiance * 4.25;
-  color += vec3(0.022, 0.14, 0.20) * rim * 0.92;
-  color += vec3(0.18, 0.52, 0.68) * outerRim * 0.95;
-  color += vec3(0.76, 0.88, 0.88) * specular * 0.34;
+  // A soft shoulder compresses highlights before bloom. It keeps emissive
+  // filaments luminous while preventing the entire sphere from clipping white.
+  vec3 linearColor = radiance * 2.65;
+  float luminance = dot(linearColor, vec3(0.2126, 0.7152, 0.0722));
+  float shoulder = 1.0 / (1.0 + luminance * 0.72);
+  vec3 color = linearColor * shoulder;
+  color += vec3(0.010, 0.070, 0.105) * rim * 0.62;
+  color += vec3(0.055, 0.24, 0.34) * outerRim * 0.58;
+  color += vec3(0.30, 0.55, 0.60) * specular * 0.16;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -262,13 +269,13 @@ void main() {
   float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
   float wave = 0.5 + 0.5 * sin(longitude * 11.0 + latitude * 7.0 - uTime * 0.16 + uEventTime * 3.0);
   float filaments = pow(wave, 5.0);
-  vec3 cyan = vec3(0.025, 0.22, 0.34);
-  vec3 ice = vec3(0.26, 0.70, 0.82);
-  vec3 gold = vec3(0.72, 0.43, 0.23);
+  vec3 cyan = vec3(0.018, 0.14, 0.23);
+  vec3 ice = vec3(0.12, 0.38, 0.49);
+  vec3 gold = vec3(0.43, 0.27, 0.16);
   vec3 color = mix(cyan, ice, outerRim * 0.7 + filaments * 0.12);
   color = mix(color, gold, filaments * rim * 0.18 + uEventTime * 0.025);
-  float alpha = rim * 0.36 + outerRim * 0.18 + filaments * rim * 0.10;
-  gl_FragColor = vec4(color * (0.6 + rim * 1.6), clamp(alpha, 0.0, 0.5));
+  float alpha = rim * 0.20 + outerRim * 0.11 + filaments * rim * 0.055;
+  gl_FragColor = vec4(color * (0.48 + rim * 0.88), clamp(alpha, 0.0, 0.30));
 }
 `;
 
