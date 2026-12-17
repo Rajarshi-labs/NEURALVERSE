@@ -22,16 +22,29 @@ describe('four-dimensional spacetime geometry', () => {
     })).toBe(true);
   });
 
-  it('creates twelve edges for every three-dimensional time slice', () => {
+  it('creates twelve edges for a fixed-W three-dimensional cube', () => {
     expect(makeCubeEdges()).toHaveLength(12);
   });
 
-  it('preserves four-dimensional length under XY/XW/YW/ZW rotations', () => {
+  it('preserves four-dimensional length under rotations in all six coordinate planes', () => {
     const point = [0.25, -0.7, 0.8, -0.1];
     const rotated = rotate4D(point, 1.25, 0.3, 0.4, 0.5);
     const before = point.reduce((sum, value) => sum + value * value, 0);
     const after = rotated.reduce((sum, value) => sum + value * value, 0);
     expect(after).toBeCloseTo(before, 10);
+  });
+
+  it('mixes the four coordinates through the six independent rotation planes', () => {
+    const rotated = rotate4D([1, 0, 0, 0], 1.25, 0.3, 0.4, 0.5);
+    expect(rotated).toHaveLength(4);
+    expect(rotated.every((coordinate) => Math.abs(coordinate) > 1e-5)).toBe(true);
+  });
+
+  it('creates a fixed-W cube with eight vertices at the requested coordinate', () => {
+    const slice = makeCubeVertices(0.375);
+    expect(slice).toHaveLength(8);
+    expect(slice.every((vertex) => vertex[3] === 0.375)).toBe(true);
+    expect(new Set(slice.map((vertex) => vertex.slice(0, 3).join(','))).size).toBe(8);
   });
 
   it('projects rotated 4D points into finite 3D coordinates', () => {
