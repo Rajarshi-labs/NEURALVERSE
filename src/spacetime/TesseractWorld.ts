@@ -814,6 +814,14 @@ export class TesseractWorld {
     this.tesseractNodes.instanceMatrix.needsUpdate = true;
   }
 
+  resetView() {
+    this.camera.position.set(0, 0.12, 18);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld(true);
+    this.controls.enabled = true;
+  }
+
   resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
