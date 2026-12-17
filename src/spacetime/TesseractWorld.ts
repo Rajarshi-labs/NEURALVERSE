@@ -189,18 +189,25 @@ void main() {
   float longitude = atan(vLocalPosition.z, vLocalPosition.x);
   float latitude = asin(clamp(vLocalPosition.y, -1.0, 1.0));
   float flow = noise3(vLocalPosition * 5.4 + vec3(uEventTime * 3.0, uTime * 0.025, uSlice * 2.0));
-  float filaments = sin(longitude * 13.0 + latitude * 8.0 - uTime * 0.18 + uEventTime * 2.4 + flow * 3.5);
-  float structure = smoothstep(-0.65, 0.78, filaments + (flow - 0.5) * 1.4);
-  vec3 deepTeal = vec3(0.018, 0.12, 0.17);
-  vec3 glacial = vec3(0.12, 0.52, 0.62);
-  vec3 paleGold = vec3(0.74, 0.52, 0.31);
-  vec3 color = mix(deepTeal, glacial, 0.34 + structure * 0.5);
+  float micro = noise3(vLocalPosition * 17.0 + vec3(uTime * 0.045, uEventTime * 5.0, 3.7));
+  float phaseA = longitude * 17.0 + latitude * 11.0 - uTime * 0.16 + uEventTime * 2.4 + flow * 5.5;
+  float phaseB = longitude * 31.0 - latitude * 19.0 + uTime * 0.11 + micro * 7.0;
+  float filaments = pow(max(0.0, 0.5 + 0.5 * sin(phaseA)), 5.5);
+  float fineFilaments = pow(max(0.0, 0.5 + 0.5 * sin(phaseB)), 9.0);
+  float structure = smoothstep(0.20, 0.82, flow * 0.72 + micro * 0.28);
   float temporalPhase = 0.5 + 0.5 * sin(uEventTime * 3.14159 + longitude * 2.0);
-  color = mix(color, paleGold, fresnel * 0.6 + structure * 0.08 + temporalPhase * 0.08);
-  float alpha = 0.035 + fresnel * 0.48 + structure * fresnel * 0.11;
+  vec3 deepTeal = vec3(0.012, 0.065, 0.105);
+  vec3 glacial = vec3(0.075, 0.36, 0.47);
+  vec3 paleGold = vec3(0.72, 0.48, 0.27);
+  vec3 color = mix(deepTeal, glacial, 0.22 + structure * 0.58);
+  color += vec3(0.055, 0.20, 0.25) * filaments * (0.35 + flow);
+  color += vec3(0.16, 0.29, 0.31) * fineFilaments * 0.28;
+  color = mix(color, paleGold, fresnel * 0.48 + structure * 0.045 + temporalPhase * 0.055);
+  float specular = pow(max(0.0, dot(reflect(-V, N), normalize(vec3(-0.4, 0.7, 0.6)))), 30.0);
+  float alpha = 0.018 + fresnel * 0.42 + filaments * fresnel * 0.18 + fineFilaments * 0.035;
   float innerGlow = pow(max(0.0, 1.0 - length(vLocalPosition)), 2.0);
-  color += vec3(0.025, 0.12, 0.16) * innerGlow;
-  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.68));
+  color += vec3(0.018, 0.09, 0.13) * innerGlow + vec3(0.35, 0.48, 0.50) * specular * 0.16;
+  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.64));
 }
 `;
 
@@ -451,7 +458,7 @@ export class TesseractWorld {
 
     // A 4D hypersphere sliced at fixed w produces a 3D sphere:
     // r(w) = sqrt(R^2 - w^2). The slider controls w in [-1, +1].
-    const unitSphere = new THREE.SphereGeometry(1, 72, 48);
+    const unitSphere = new THREE.SphereGeometry(1, 112, 72);
     this.hypersphereUniforms = {
       uTime: { value: 0 },
       uSlice: { value: 0 },
@@ -470,7 +477,7 @@ export class TesseractWorld {
     this.hypersphere.frustumCulled = false;
     this.scene.add(this.hypersphere);
 
-    const wireGeometry = new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 28, 18));
+    const wireGeometry = new THREE.WireframeGeometry(new THREE.SphereGeometry(1, 40, 28));
     const wireMaterial = new THREE.LineBasicMaterial({
       color: 0x83bdca,
       transparent: true,
