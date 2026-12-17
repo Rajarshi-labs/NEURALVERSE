@@ -56,6 +56,7 @@ function extractInlineShaders(file) {
     fragment: fragments[index],
     version: 100,
     preamble: threeVertexPreamble,
+    fragmentPreamble: 'precision highp float;\\n',
   }));
 }
 
@@ -117,7 +118,7 @@ try {
     const vertexPath = join(temporaryDirectory, `program-${index}.vert`);
     const fragmentPath = join(temporaryDirectory, `program-${index}.frag`);
     writeFileSync(vertexPath, versionHeader + program.preamble + program.vertex);
-    writeFileSync(fragmentPath, versionHeader + program.fragment);
+    writeFileSync(fragmentPath, versionHeader + (program.fragmentPreamble ?? '') + program.fragment);
 
     try {
       const output = execFileSync('glslangValidator', ['-l', vertexPath, fragmentPath], {
