@@ -30,7 +30,7 @@ const float EVENT_HORIZON = 2.0;
 const float PHOTON_SPHERE = 3.0;
 const float INNER_DISK = 2.2;
 const float OUTER_DISK = 13.5;
-const int RAY_STEPS = 112;
+const int RAY_STEPS = 128;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -120,37 +120,38 @@ vec3 diskEmission(vec3 hit, vec3 rayDirection) {
   float angle = atan(hit.z, hit.x);
   float radialT = clamp((radius - INNER_DISK) / (OUTER_DISK - INNER_DISK), 0.0, 1.0);
   float orbitalRate = 1.9 / sqrt(max(radius, 2.2));
-  float localTime = uTime * orbitalRate * 0.22;
+  float localTime = uTime * orbitalRate * 0.24;
 
-  float turbulence = fbm(vec3(hit.xz * 1.05, uTime * 0.018));
-  float filaments = fbm(vec3(
-    cos(angle * 2.0) * radius,
-    sin(angle * 2.0) * radius,
-    localTime + radius * 0.17
-  ));
-  float spiralA = sin(angle * 12.0 - localTime * 8.0 + turbulence * 6.5 + filaments * 2.8);
-  float spiralB = sin(angle * 23.0 - localTime * 11.0 + filaments * 4.0);
-  float density = smoothstep(-0.72, 0.88, spiralA + (turbulence - 0.48) * 2.1);
-  density = mix(density, density * (0.58 + 0.42 * smoothstep(-0.3, 0.8, spiralB)), 0.42);
+  // Two scales of turbulence break the disk into readable streams and knots.
+  float turbulence = fbm(vec3(hit.xz * 1.18, uTime * 0.022));
+  float fineStructure = fbm(vec3(hit.xz * 2.75 + 8.4, uTime * 0.034));
+  float spiralA = sin(angle * 14.0 - localTime * 8.5 + turbulence * 7.2 + fineStructure * 3.0);
+  float spiralB = sin(angle * 29.0 - localTime * 12.0 + fineStructure * 5.2 + radius * 0.7);
+  float stream = smoothstep(-0.68, 0.78, spiralA + (turbulence - 0.48) * 2.05);
+  float knots = 0.62 + 0.38 * smoothstep(-0.45, 0.82, spiralB);
+  float density = stream * knots;
 
-  float innerHeat = pow(1.0 - radialT, 1.28);
-  float innerRim = smoothstep(INNER_DISK, 2.9, radius);
-  float outerFade = 1.0 - smoothstep(10.8, OUTER_DISK, radius);
-  float radialProfile = innerRim * outerFade * (0.2 + innerHeat * 1.05);
+  float innerHeat = pow(1.0 - radialT, 1.22);
+  float innerCut = smoothstep(INNER_DISK, 2.55, radius);
+  float outerCut = 1.0 - smoothstep(11.0, OUTER_DISK, radius);
+  float broadEnvelope = pow(1.0 - radialT, 0.58);
+  float radialProfile = innerCut * outerCut * (0.24 + broadEnvelope * 0.92);
 
-  vec3 deepCrimson = vec3(0.19, 0.012, 0.006);
-  vec3 ember = vec3(1.05, 0.105, 0.018);
-  vec3 amber = vec3(2.0, 0.58, 0.13);
-  vec3 incandescent = vec3(3.1, 2.0, 1.12);
-  vec3 temperature = mix(deepCrimson, ember, smoothstep(0.03, 0.72, innerHeat));
-  temperature = mix(temperature, amber, smoothstep(0.40, 0.92, innerHeat));
-  temperature = mix(temperature, incandescent, smoothstep(0.82, 1.0, innerHeat) * 0.62);
+  // Radial temperature ramp: cooler iron-red outskirts, incandescent inner flow.
+  vec3 ironRed = vec3(0.16, 0.009, 0.006);
+  vec3 hotOrange = vec3(1.05, 0.105, 0.018);
+  vec3 gold = vec3(2.25, 0.72, 0.24);
+  vec3 whiteCore = vec3(3.45, 2.55, 1.55);
+  vec3 temperature = mix(ironRed, hotOrange, smoothstep(0.02, 0.58, innerHeat));
+  temperature = mix(temperature, gold, smoothstep(0.38, 0.88, innerHeat));
+  temperature = mix(temperature, whiteCore, smoothstep(0.80, 1.0, innerHeat) * 0.58);
 
   vec3 orbitalVelocity = normalize(vec3(-hit.z, 0.0, hit.x));
-  float doppler = pow(clamp(1.0 + 0.55 * dot(orbitalVelocity, -rayDirection), 0.22, 1.75), 2.35);
-  float hotSpot = 0.82 + 0.18 * sin(angle * 2.0 - localTime * 4.0 + turbulence * 5.0);
-  float modelStructure = 0.94 + uModelActivation * 0.20 + uModelGradient * uTraining * 0.10;
-  return temperature * radialProfile * (0.34 + density * 0.95) * doppler * hotSpot * modelStructure;
+  float doppler = pow(clamp(1.0 + 0.68 * dot(orbitalVelocity, -rayDirection), 0.18, 1.9), 2.7);
+  float hotKnot = 0.86 + 0.14 * sin(angle * 2.0 - localTime * 4.0 + turbulence * 5.0);
+  float modelStructure = 0.96 + uModelActivation * 0.16 + uModelGradient * uTraining * 0.08;
+  float filamentContrast = 0.30 + density * 1.04 + fineStructure * 0.18;
+  return temperature * radialProfile * filamentContrast * doppler * hotKnot * modelStructure;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect) {
@@ -191,7 +192,7 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
     }
     if (radius > 64.0 && stepIndex > 12) break;
 
-    float stepLength = mix(0.38, 0.17, smoothstep(12.0, 2.8, radius));
+    float stepLength = mix(0.40, 0.115, smoothstep(14.0, 3.1, radius));
     vec3 k1p = direction;
     vec3 k1d = gravitationalAcceleration(position, direction);
     vec3 direction2 = normalize(direction + k1d * (stepLength * 0.5));
@@ -229,14 +230,19 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
   vec3 color = captured ? background * 0.012 : background;
   color += diskLight * (captured ? 1.0 : 0.92);
 
-  float photonShell = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.23, 2.0));
-  float innerLens = exp(-pow((closestApproach - 3.42 * uMass) / 0.78, 2.0));
-  color += vec3(1.85, 1.18, 0.64) * max(photonShell, photonGlow * 0.22) * 0.92;
-  color += vec3(0.12, 0.28, 0.48) * innerLens * 0.20;
-  color += vec3(0.18, 0.30, 0.46) * coronaGlow * 0.035;
+  float photonShell = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.145, 2.0));
+  float photonHalo = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.48, 2.0));
+  float innerLens = exp(-pow((closestApproach - 3.42 * uMass) / 0.62, 2.0));
 
-  float outerScattering = exp(-pow((closestApproach - 5.8 * uMass) / 2.4, 2.0));
-  color += vec3(0.035, 0.075, 0.13) * outerScattering;
+  // Keep the capture shadow nearly black and reserve bloom for the thin hot ring.
+  if (captured) color = vec3(0.000015, 0.000022, 0.000040);
+  color += vec3(2.55, 1.62, 0.92) * photonShell * 1.18;
+  color += vec3(0.90, 0.48, 0.22) * photonHalo * 0.075;
+  color += vec3(0.10, 0.25, 0.44) * innerLens * 0.16;
+  color += vec3(0.13, 0.24, 0.39) * coronaGlow * 0.022;
+
+  float outerScattering = exp(-pow((closestApproach - 5.8 * uMass) / 2.1, 2.0));
+  color += vec3(0.025, 0.060, 0.11) * outerScattering;
   return color;
 }
 
@@ -254,7 +260,7 @@ void main() {
   float vignette = 1.0 - smoothstep(0.24, 1.46, dot(ndc, ndc));
   color *= mix(0.52, 1.0, vignette);
   float fineGrain = hash31(vec3(gl_FragCoord.xy, 7.31)) - 0.5;
-  color += fineGrain * 0.006;
+  color += fineGrain * 0.0018;
   color *= 1.0 - uModelLoss * 0.025;
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
   outColor = vec4(color, 1.0);
