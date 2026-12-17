@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   makeCubeEdges,
+  makeHypercubeCells,
   makeHypercubeEdges,
   makeHypercubeVertices,
+  hypersphereSliceRadius,
   project4D,
   rotate4D,
 } from './TesseractWorld';
@@ -39,4 +41,22 @@ describe('four-dimensional spacetime geometry', () => {
     expect(Number.isFinite(projected.y)).toBe(true);
     expect(Number.isFinite(projected.z)).toBe(true);
   });
+  
+  it('defines the eight cubic cells of a tesseract', () => {
+    const cells = makeHypercubeCells();
+    expect(cells).toHaveLength(8);
+    expect(cells.every((cell) => cell.length === 8)).toBe(true);
+    expect(cells.every((cell) => new Set(cell).size === 8)).toBe(true);
+    expect(cells.flat().every((vertex) => vertex >= 0 && vertex < 16)).toBe(true);
+  });
+
+  it('uses the exact unit-hypersphere cross-section law r(w) = sqrt(1 - w^2)', () => {
+    expect(hypersphereSliceRadius(0)).toBeCloseTo(1, 12);
+    expect(hypersphereSliceRadius(0.6)).toBeCloseTo(0.8, 12);
+    expect(hypersphereSliceRadius(-0.6)).toBeCloseTo(0.8, 12);
+    expect(hypersphereSliceRadius(1)).toBeCloseTo(0, 12);
+    expect(hypersphereSliceRadius(-1)).toBeCloseTo(0, 12);
+    expect(hypersphereSliceRadius(2)).toBeCloseTo(0, 12);
+  });
+
 });
