@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize2, Pause, Play, RotateCcw } from 'lucide-react';
+import { Maximize2, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -19,12 +19,15 @@ export default function SpacetimeExperience() {
   const [timePlaying, setTimePlaying] = useState(true);
   const [nearHorizon, setNearHorizon] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
+  const [cinematicQuality, setCinematicQuality] = useState(true);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>(phase);
   const timeSliceRef = useRef(timeSlice);
   const eventTimeRef = useRef(eventTime);
   const timePlayingRef = useRef(timePlaying);
+  const cinematicQualityRef = useRef(cinematicQuality);
+  const resizeSceneRef = useRef<(() => void) | null>(null);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
   const restartRef = useRef<(() => void) | null>(null);
 
@@ -32,6 +35,7 @@ export default function SpacetimeExperience() {
   timeSliceRef.current = timeSlice;
   eventTimeRef.current = eventTime;
   timePlayingRef.current = timePlaying;
+  cinematicQualityRef.current = cinematicQuality;
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
@@ -59,6 +63,13 @@ export default function SpacetimeExperience() {
     timePlayingRef.current = true;
     setNearHorizon(false);
     restartRef.current?.();
+  }, []);
+
+  const toggleCinematicQuality = useCallback(() => {
+    const next = !cinematicQualityRef.current;
+    cinematicQualityRef.current = next;
+    setCinematicQuality(next);
+    resizeSceneRef.current?.();
   }, []);
 
   const toggleFullscreen = useCallback(async () => {
@@ -220,15 +231,32 @@ void main() {
     restartRef.current = resetCamera;
     setDistance(distance);
 
+    const gl = renderer.getContext();
+    const maxRenderbufferSize = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const maxViewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+    const maxGpuDimension = Math.min(
+      renderer.capabilities.maxTextureSize,
+      maxRenderbufferSize,
+      Number(maxViewport[0]),
+      Number(maxViewport[1]),
+    );
+
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      // Supersample modestly for crisp edges while keeping a strict GPU pixel
-      // budget for 4GB cards. Internal render width can reach 2400px.
+      const useCinematicTarget = phaseRef.current === 'tesseract' && cinematicQualityRef.current;
+      // The black-hole shader integrates 128 ray steps per pixel, so it keeps
+      // the conservative real-time budget. The 4D stage can use a full UHD
+      // target because its geometry and VFX are substantially cheaper.
+      const maxWidth = Math.min(useCinematicTarget ? 3840 : 2400, maxGpuDimension);
+      const maxHeight = Math.min(useCinematicTarget ? 2160 : 1600, maxGpuDimension);
+      const pixelBudget = useCinematicTarget ? 8_294_400 : 2_600_000;
+      const scaleCeiling = useCinematicTarget ? 2.5 : 1.2;
       const renderScale = Math.min(
-        1.2,
-        2400 / width,
-        Math.sqrt(2_600_000 / (width * height)),
+        scaleCeiling,
+        maxWidth / width,
+        maxHeight / height,
+        Math.sqrt(pixelBudget / (width * height)),
       );
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
@@ -237,6 +265,7 @@ void main() {
       uniforms.uResolution.value.set(renderWidth, renderHeight);
       tesseract.resize(width / height);
     };
+    resizeSceneRef.current = resize;
 
     const onPointerDown = (event: PointerEvent) => {
       if (phaseRef.current !== 'approach') return;
@@ -340,6 +369,7 @@ void main() {
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
+        resize();
       }
 
       if (stage === 'approach') {
@@ -398,6 +428,7 @@ void main() {
 
     return () => {
       restartRef.current = null;
+      resizeSceneRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -436,6 +467,17 @@ void main() {
         </div>
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
+          {phase === 'tesseract' && (
+            <button
+              className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
+              onClick={toggleCinematicQuality}
+              aria-pressed={cinematicQuality}
+              title={cinematicQuality ? 'Cinematic UHD rendering enabled' : 'Enable cinematic UHD rendering'}
+            >
+              <Sparkles size={12} />
+              {cinematicQuality ? 'CINEMA UHD' : 'BALANCED'}
+            </button>
+          )}
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
