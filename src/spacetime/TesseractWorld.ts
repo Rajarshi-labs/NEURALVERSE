@@ -242,8 +242,8 @@ void main() {
   float turbulence = beamNoise(vec3(vUv * 28.0, uTime * 0.12));
   float filaments = 0.72 + 0.28 * sin(vUv.x * 74.0 + vUv.y * 19.0 - uTime * 0.7 + uEventTime * 2.8);
   float density = edgeFade * axialFade * filaments * (0.62 + turbulence * 0.38);
-  float alpha = density * 0.16;
-  vec3 color = uTint * (0.72 + turbulence * 0.38);
+  float alpha = density * 0.21;
+  vec3 color = uTint * (1.75 + turbulence * 0.60);
   gl_FragColor = vec4(color, alpha);
 }
 `;
