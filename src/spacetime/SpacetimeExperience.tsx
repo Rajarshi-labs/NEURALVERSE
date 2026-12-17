@@ -482,13 +482,6 @@ void main() {
             </button>
           )}
           {phase === 'tesseract' && <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>}
-          {phase === 'tesseract' && (
-            <span className="spacetime-quality-spacer" aria-hidden="true" />
-          )}
-          {phase === 'tesseract' && (
-            <></>
-          )}
-          )}
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
