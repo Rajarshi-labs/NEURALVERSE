@@ -209,7 +209,6 @@ export class TesseractWorld {
 
   private readonly hypercubeVertices = makeHypercubeVertices();
   private readonly hypercubeEdges = makeHypercubeEdges();
-  private readonly cubeEdges = makeCubeEdges();
   private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
   private readonly edgeGeometry = new THREE.CylinderGeometry(0.009, 0.009, 1, 8, 1, false);
