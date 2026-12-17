@@ -65,11 +65,14 @@ export function rotate4D(
   zwPhase: number,
 ): number[] {
   let output = [...point];
-  // Two independent double rotations in orthogonal 4D planes.
-  output = rotatePlane(output, 0, 1, time * 0.075);
-  output = rotatePlane(output, 2, 3, time * 0.052 + zwPhase * 0.35);
-  output = rotatePlane(output, 0, 3, time * 0.105 + xwPhase * 0.55);
-  output = rotatePlane(output, 1, 2, time * 0.082 + ywPhase * 0.45);
+  // A general 4D rotation can be assembled from six independent coordinate
+  // planes: XY, XZ, XW, YZ, YW and ZW.
+  output = rotatePlane(output, 0, 1, time * 0.045);
+  output = rotatePlane(output, 0, 2, time * 0.031 + zwPhase * 0.22);
+  output = rotatePlane(output, 0, 3, time * 0.086 + xwPhase * 0.55);
+  output = rotatePlane(output, 1, 2, time * 0.053 + ywPhase * 0.24);
+  output = rotatePlane(output, 1, 3, time * 0.067 + ywPhase * 0.42);
+  output = rotatePlane(output, 2, 3, time * 0.059 + zwPhase * 0.36);
   return output;
 }
 
@@ -460,6 +463,14 @@ export class TesseractWorld {
   private readonly warm = new THREE.Color(0xe0bc89);
   private readonly color = new THREE.Color();
   private readonly cameraWorldPosition = new THREE.Vector3();
+  private cameraTransition: {
+    fromPosition: THREE.Vector3;
+    toPosition: THREE.Vector3;
+    fromDirection: THREE.Vector3;
+    toDirection: THREE.Vector3;
+    startTime: number | null;
+    duration: number;
+  } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene.background = new THREE.Color(0x01040a);
@@ -606,7 +617,7 @@ export class TesseractWorld {
       fragmentShader: sphereFragmentShader,
       transparent: false,
       depthWrite: true,
-      side: THREE.FrontSide,
+      side: THREE.DoubleSide,
       blending: THREE.NormalBlending,
     });
     this.hypersphere = new THREE.Mesh(unitSphere, shellMaterial);
@@ -625,7 +636,7 @@ export class TesseractWorld {
       fragmentShader: auraFragmentShader,
       transparent: true,
       depthWrite: false,
-      side: THREE.FrontSide,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
     });
@@ -801,12 +812,13 @@ export class TesseractWorld {
 
   update(elapsed: number, timeSlice: number, eventTime: number) {
     const t = THREE.MathUtils.clamp(eventTime, -1, 1);
-    // Continuous motion gives the field life; eventTime selects a distinct
-    // historical/future state independently of the spatial W-coordinate.
-    const time = elapsed * 0.035 + t * Math.PI * 1.6;
-    const xwPhase = 0.10 + Math.sin(time * 0.10) * 0.035;
-    const ywPhase = 0.08 + Math.sin(time * 0.085 + 1.1) * 0.030;
-    const zwPhase = 0.06 + Math.sin(time * 0.075 + 2.0) * 0.025;
+    // T is an actual state coordinate: when playback is paused, the main
+    // 4D projection holds its exact orientation. Ambient plasma still flows.
+    this.updateCameraTransition(elapsed);
+    const time = t * Math.PI * 1.6;
+    const xwPhase = 0.10 + Math.sin(t * Math.PI * 0.52) * 0.035;
+    const ywPhase = 0.08 + Math.sin(t * Math.PI * 0.43 + 1.1) * 0.030;
+    const zwPhase = 0.06 + Math.sin(t * Math.PI * 0.38 + 2.0) * 0.025;
 
     const projected = this.hypercubeVertices.map((vertex) => {
       const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase);
@@ -831,14 +843,18 @@ export class TesseractWorld {
 
     this.temporalEchoes.forEach((echo, echoIndex) => {
       const age = echoIndex === 0 ? 0.34 : 0.72;
-      const echoTime = time - age * 0.88;
+      const echoEvent = THREE.MathUtils.clamp(t - age * 0.22, -1, 1);
+      const echoTime = echoEvent * Math.PI * 1.6;
+      const echoXw = 0.10 + Math.sin(echoEvent * Math.PI * 0.52) * 0.035;
+      const echoYw = 0.08 + Math.sin(echoEvent * Math.PI * 0.43 + 1.1) * 0.030;
+      const echoZw = 0.06 + Math.sin(echoEvent * Math.PI * 0.38 + 2.0) * 0.025;
       const trailOffset = new THREE.Vector3(
         -age * 0.68,
         age * (echoIndex === 0 ? 0.18 : -0.12),
         -age * 0.44,
       );
       const echoProjected = this.hypercubeVertices.map((vertex) => {
-        return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 2.92).add(trailOffset);
+        return project4D(rotate4D(vertex, echoTime, echoXw, echoYw, echoZw), 2.92).add(trailOffset);
       });
       this.hypercubeEdges.forEach(([a, b], edgeIndex) => {
         setCylinderBetween(this.dummy, echoProjected[a], echoProjected[b]);
@@ -877,10 +893,10 @@ export class TesseractWorld {
     const temporalCurve = this.temporalTrack.userData.temporalCurve as THREE.CatmullRomCurve3;
     this.temporalCursor.position.copy(temporalCurve.getPoint((t + 1) * 0.5));
     this.temporalCursorHalo.position.copy(this.temporalCursor.position);
-    this.temporalCursorHalo.rotation.z = elapsed * 0.32;
+    this.temporalCursorHalo.rotation.z = t * 0.32;
     this.orbitRings.rotation.z = 0.035 + Math.sin(time * 0.09) * 0.012;
-    this.hypersphere.rotation.y = elapsed * 0.018 + t * 0.10;
-    this.hypersphere.rotation.x = Math.sin(elapsed * 0.09) * 0.025;
+    this.hypersphere.rotation.y = time * 0.018;
+    this.hypersphere.rotation.x = Math.sin(time * 0.09) * 0.025;
     this.hypersphereAura.rotation.copy(this.hypersphere.rotation);
     this.terminal.rotation.z = Math.sin(time * 0.14) * 0.035;
     this.starfield.rotation.y = elapsed * 0.00045;
@@ -890,12 +906,70 @@ export class TesseractWorld {
     this.tesseractNodes.instanceMatrix.needsUpdate = true;
   }
 
-  resetView() {
-    this.camera.position.set(0, 0.12, 18);
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, 0, 0);
+  private startCameraTransition(
+    targetPosition: THREE.Vector3,
+    targetLookAt: THREE.Vector3,
+    duration: number,
+  ) {
+    const fromDirection = this.camera.getWorldDirection(new THREE.Vector3());
+    const toDirection = targetLookAt.clone().sub(targetPosition).normalize();
+    this.cameraTransition = {
+      fromPosition: this.camera.position.clone(),
+      toPosition: targetPosition,
+      fromDirection,
+      toDirection,
+      startTime: null,
+      duration,
+    };
+    this.controls.enabled = false;
+  }
+
+  private updateCameraTransition(elapsed: number) {
+    const transition = this.cameraTransition;
+    if (!transition) return;
+
+    if (transition.startTime === null) transition.startTime = elapsed;
+    const progress = THREE.MathUtils.clamp(
+      (elapsed - transition.startTime) / transition.duration,
+      0,
+      1,
+    );
+    const eased = progress * progress * (3 - 2 * progress);
+    this.camera.position.lerpVectors(
+      transition.fromPosition,
+      transition.toPosition,
+      eased,
+    );
+    const lookDirection = transition.fromDirection
+      .clone()
+      .lerp(transition.toDirection, eased)
+      .normalize();
+    this.camera.lookAt(this.camera.position.clone().add(lookDirection));
     this.camera.updateMatrixWorld(true);
-    this.controls.enabled = true;
+
+    if (progress >= 1) {
+      this.cameraTransition = null;
+      this.controls.enabled = true;
+    }
+  }
+
+  enterVolume(normalizedW: number): boolean {
+    const w = THREE.MathUtils.clamp(normalizedW, -1, 1);
+    const radius = 4.45 * hypersphereSliceRadius(w);
+    if (radius < 0.22) return false;
+
+    const targetPosition = new THREE.Vector3(0.12, -0.05, radius * 0.26);
+    const targetLookAt = new THREE.Vector3(0, 0, -radius * 0.85);
+    this.startCameraTransition(targetPosition, targetLookAt, 3.2);
+    return true;
+  }
+
+  resetView() {
+    this.startCameraTransition(
+      new THREE.Vector3(0, 0.08, 15.8),
+      new THREE.Vector3(0, 0, 0),
+      2.4,
+    );
   }
 
   resize(aspect: number) {
