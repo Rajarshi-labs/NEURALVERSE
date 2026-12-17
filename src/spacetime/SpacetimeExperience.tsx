@@ -31,6 +31,7 @@ export default function SpacetimeExperience() {
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
   const resolutionReadoutRef = useRef<HTMLSpanElement>(null);
   const restartRef = useRef<(() => void) | null>(null);
+  const spatialViewResetRef = useRef<(() => void) | null>(null);
 
   phaseRef.current = phase;
   timeSliceRef.current = timeSlice;
@@ -64,6 +65,10 @@ export default function SpacetimeExperience() {
     timePlayingRef.current = true;
     setNearHorizon(false);
     restartRef.current?.();
+  }, []);
+
+  const centerSpatialView = useCallback(() => {
+    spatialViewResetRef.current?.();
   }, []);
 
   const toggleCinematicQuality = useCallback(() => {
@@ -147,6 +152,7 @@ export default function SpacetimeExperience() {
     let tesseract: TesseractWorld;
     try {
       tesseract = new TesseractWorld(renderer.domElement);
+      spatialViewResetRef.current = () => tesseract.resetView();
     } catch (error) {
       console.error('NEURALVERSE could not construct the four-dimensional environment.', error);
       setGraphicsError(true);
@@ -311,6 +317,8 @@ void main() {
       } else if (event.code === 'Backspace' && phaseRef.current === 'tesseract') {
         event.preventDefault();
         returnToBlackHole();
+      } else if (event.code === 'KeyC' && phaseRef.current === 'tesseract') {
+        tesseract.resetView();
       } else if (event.code === 'KeyR') {
         restartExperience();
       }
@@ -430,6 +438,7 @@ void main() {
 
     return () => {
       restartRef.current = null;
+      spatialViewResetRef.current = null;
       resizeSceneRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
@@ -565,7 +574,8 @@ void main() {
               <span>W A S D <b>MOVE</b></span><i />
               <span>DRAG <b>LOOK</b></span><i />
               <span>SCROLL <b>FLY</b></span><i />
-              <span>BACKSPACE <b>RETURN</b></span>
+              <span>C <b>CENTER VIEW</b></span><i />
+              <button onClick={centerSpatialView}>CENTER VIEW</button>
               <button onClick={returnToBlackHole}>RETURN TO BLACK HOLE</button>
             </>
           )}
