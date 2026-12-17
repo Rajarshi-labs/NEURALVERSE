@@ -31,5 +31,4 @@
 - [ ] Optional Kerr metric with an explicit spin parameter, after independent numerical validation.
 - [ ] More physically grounded accretion-disk emission and redshift treatment.
 - [ ] Configurable 4D transformations, slicing planes, and projection types.
-- [ ] Revisit the earlier neural-network workspace as a separate, explicitly integrated experience if it becomes part of the product scope.
 - [ ] Consider WebGPU only after a measured WebGL 2 baseline and a shader-parity plan.
