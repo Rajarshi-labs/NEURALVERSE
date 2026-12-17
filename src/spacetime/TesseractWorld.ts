@@ -145,7 +145,7 @@ export function hypersphereSliceRadius(normalizedW: number): number {
   return Math.sqrt(Math.max(0, 1 - w * w));
 }
 
-const sphereVertexShader = \`
+const sphereVertexShader = `
 varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
 varying vec3 vViewPosition;
@@ -156,9 +156,9 @@ void main() {
   vViewNormal = normalize(normalMatrix * normal);
   gl_Position = projectionMatrix * mvPosition;
 }
-\`;
+`;
 
-const sphereFragmentShader = \`
+const sphereFragmentShader = `
 precision highp float;
 uniform float uTime;
 uniform float uSlice;
@@ -200,7 +200,7 @@ void main() {
   color += vec3(0.025, 0.12, 0.16) * innerGlow;
   gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.68));
 }
-\`;
+`;
 
 export class TesseractWorld {
   readonly scene = new THREE.Scene();
