@@ -140,9 +140,32 @@ scripts/
 
 See [docs/SCIENTIFIC_SCOPE.md](docs/SCIENTIFIC_SCOPE.md) for the coordinate model, mathematical assumptions, projection method, black-hole limitations, and recommended presentation settings.
 
-## Publishing
+## Publishing with a branch
 
-The GitHub Pages workflow is included. To publish the website, set the repository's Pages source to **GitHub Actions** in **Settings → Pages → Build and deployment**. Until that one-time setting is enabled, the local Vite app works but the Pages deployment cannot complete.
+This project can be published through a dedicated `gh-pages` branch. The source code remains on `spacetime-experience`; only the compiled static website is pushed to `gh-pages`.
+
+From the repository root in Windows PowerShell:
+
+```powershell
+git switch spacetime-experience
+git pull origin spacetime-experience
+npm.cmd install
+npm.cmd run build -- --base=/NEURALVERSE/
+New-Item -Path .\dist\.nojekyll -ItemType File -Force
+npx.cmd --yes gh-pages -d dist -b gh-pages --dotfiles
+```
+
+Then open **Settings → Pages** and set:
+
+- **Source:** Deploy from a branch
+- **Branch:** `gh-pages`
+- **Folder:** `/(root)`
+
+Click **Save**. The project site will be served at `https://rajarshi-labs.github.io/NEURALVERSE/`.
+
+Build with the `/NEURALVERSE/` base path: this is a repository project site, not a user site at the domain root. Rebuild and republish whenever the source branch changes. The `gh-pages` package copies the contents of `dist` to the publishing branch; it does not copy your source code.
+
+This removes the repository's custom artifact-deployment workflow. GitHub Pages still performs its own deployment workflow behind the scenes for branch publishing; that is normal platform behavior.
 
 ## License
 
