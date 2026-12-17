@@ -83,17 +83,17 @@ function rotatePlane(point: number[], a: number, b: number, angle: number): numb
 export function rotate4D(
   point: number[],
   time: number,
-  activation: number,
-  gradient: number,
-  loss: number,
+  xwPhase: number,
+  ywPhase: number,
+  zwPhase: number,
 ): number[] {
   let output = [...point];
   output = rotatePlane(output, 0, 1, time * 0.11);
   output = rotatePlane(output, 1, 2, time * 0.075);
   output = rotatePlane(output, 0, 2, -time * 0.052);
-  output = rotatePlane(output, 0, 3, time * 0.17 + activation * 0.42);
-  output = rotatePlane(output, 1, 3, time * 0.12 + gradient * 0.62);
-  output = rotatePlane(output, 2, 3, time * 0.085 - loss * 0.24);
+  output = rotatePlane(output, 0, 3, time * 0.17 + xwPhase * 0.42);
+  output = rotatePlane(output, 1, 3, time * 0.12 + ywPhase * 0.62);
+  output = rotatePlane(output, 2, 3, time * 0.085 - zwPhase * 0.24);
   return output;
 }
 
@@ -324,12 +324,12 @@ export class TesseractWorld {
   update(elapsed: number, timeSlice: number) {
     // These smooth oscillations are authored motion, not AI or training data.
     const time = elapsed;
-    const activation = 0.14 + Math.sin(time * 0.16) * 0.045;
-    const gradient = 0.12 + Math.sin(time * 0.13 + 1.2) * 0.035;
-    const loss = 0.08 + Math.sin(time * 0.11 + 2.1) * 0.02;
+    const xwPhase = 0.14 + Math.sin(time * 0.16) * 0.045;
+    const ywPhase = 0.12 + Math.sin(time * 0.13 + 1.2) * 0.035;
+    const zwPhase = 0.08 + Math.sin(time * 0.11 + 2.1) * 0.02;
 
     const centralPositions = this.hypercubeVertices.map((vertex) => {
-      const rotated = rotate4D(vertex, time, activation, gradient, loss);
+      const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase);
       return project4D(rotated, 2.35);
     });
 
