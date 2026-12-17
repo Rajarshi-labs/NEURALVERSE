@@ -1,16 +1,21 @@
 # NEURALVERSE
 
-**An immersive, real-time journey through curved spacetime and four-dimensional geometry.**
+**An immersive, real-time visualization of a fourth spatial dimension and temporal evolution.**
 
-NEURALVERSE is an original browser-based WebGL experience. It is designed as a continuous visual journey rather than an AI dashboard or a training demo.
+NEURALVERSE is an original browser-based WebGL experience. It combines two related but mathematically distinct ideas in one navigable environment:
 
-## Environments
+- **Spatial W:** an additional spatial coordinate beyond x, y and z.
+- **Time T:** an independent coordinate selecting the state or moment in the evolution of the scene.
+
+Together, the visualization explores a four-spatial-dimensional object evolving through time. This is a five-coordinate visualization model (x, y, z, w, t), not a claim that a fifth physical dimension has been experimentally established.
+
+## Journey
 
 ### 1. The black-hole approach
 
-A custom GLSL fragment shader renders a Schwarzschild-inspired black hole scene:
+A custom GLSL fragment shader renders a Schwarzschild-inspired black-hole scene:
 
-- Gravitational light bending using a real-time numerical ray integration.
+- Gravitational light bending using real-time numerical ray integration.
 - A dark capture shadow and a narrow photon-ring approximation.
 - A procedural accretion disk with turbulent structure, temperature variation and directional brightness.
 - A generated deep-space starfield and subtle nebular dust.
@@ -18,18 +23,29 @@ A custom GLSL fragment shader renders a Schwarzschild-inspired black hole scene:
 
 The renderer is an original scientific-fiction visualization. It is not a reproduction of *Interstellar*, its proprietary DNGR pipeline, or its exact shots. The black-hole field is a visual approximation, not a validated general-relativity solver or a full Kerr black-hole simulation.
 
-### 2. The four-dimensional corridor
+### 2. The fourth spatial dimension
 
-The second environment is a mathematical tesseract exploration:
+The spatial environment uses the mathematical structure of a tesseract and a hypersphere:
 
-- 16 four-dimensional vertices and 32 hypercube edges.
-- Rotations in the XY, YZ, XZ, XW, YW and ZW planes.
-- Perspective projection from four dimensions into the three-dimensional scene.
-- A corridor of W-coordinate cross-sections.
-- Translucent cell faces and links between corresponding vertices.
-- A W-coordinate slider to emphasize different cross-sections.
+- A tesseract with 16 vertices, 32 edges and eight cubic cells.
+- Rotations in planes involving W as well as ordinary spatial planes.
+- Perspective projection from four spatial coordinates into a three-dimensional scene.
+- A 3D hypersphere cross-section whose radius follows \`r(w) = sqrt(1 - w*w)\` for a unit 4D hypersphere.
+- Volumetric shader filaments, orbital structures, dust and a deep-space field.
 
-A screen cannot display a fourth spatial dimension directly. NEURALVERSE represents it through mathematically defined rotations and three-dimensional projections.
+A screen cannot display a fourth spatial dimension directly. NEURALVERSE represents it through mathematically defined rotations, projections and cross-sections.
+
+### 3. Time as a separate coordinate
+
+Time is not treated as the W spatial axis. It is an independent event coordinate:
+
+- A visible temporal worldline track surrounds the spatial object.
+- Its cursor marks the selected event-time position.
+- A timeline slider moves through past, present and future states.
+- Play/pause controls animate the time coordinate.
+- Scrubbing T changes the projected 4D object's state and the hypersphere's temporal shader pattern while W independently controls the spatial cross-section.
+
+This is an interactive visualization of a higher-dimensional mathematical model. It does not assert that people can physically access other times or move through a fourth spatial direction.
 
 ## Controls
 
@@ -37,44 +53,45 @@ A screen cannot display a fourth spatial dimension directly. NEURALVERSE represe
 |---|---|---|
 | Black-hole approach | Drag | Orbit the observer |
 | Black-hole approach | Scroll | Approach or retreat |
-| Black-hole approach | Cross button / E | Enter the four-dimensional environment when close to the horizon |
-| Tesseract corridor | W A S D | Fly through the environment |
-| Tesseract corridor | Drag | Look around |
-| Tesseract corridor | Scroll | Move along the view direction |
-| Tesseract corridor | W-coordinate slider | Change the emphasized cross-section |
-| Tesseract corridor | Backspace | Return to the black-hole environment |
-| Either | R | Restart the journey |
+| Black-hole approach | Cross button / E | Enter the higher-dimensional environment when close to the horizon |
+| 4D spatial environment | W slider | Change the hypersphere cross-section |
+| Temporal environment | T slider | Scrub between past, present and future states |
+| Temporal environment | Play/Pause | Animate or freeze the event-time coordinate |
+| Spatial environment | W A S D | Fly through the environment |
+| Spatial environment | Drag | Look around |
+| Spatial environment | Scroll | Move along the view direction |
+| Either | R / restart control | Restart the journey |
 | Either | Fullscreen control | Enter or exit fullscreen |
 
 ## Run locally
 
 Requirements: Node.js 22.12+ and npm.
 
-```powershell
+\`\`\`powershell
 git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
 cd NEURALVERSE
 npm.cmd install
 npm.cmd run dev
-```
+\`\`\`
 
 Open the localhost URL printed by Vite.
 
 ## Rendering and performance
 
-The renderer uses WebGL 2, native CSS-pixel resolution up to a 1920-pixel width cap, and a restrained bloom pass. Actual frame rate depends on the browser, graphics driver, display resolution and GPU. The project has not been benchmarked across hardware.
+The renderer uses WebGL 2, antialiasing and bounded supersampling. The internal render target is capped at 2400 pixels wide and approximately 2.6 million pixels to limit GPU load on 4GB graphics cards. Actual frame rate depends on the browser, driver, display resolution and GPU. The project has passed TypeScript, unit-test and production-build checks, but has not been benchmarked across hardware.
 
 ## Project structure
 
-```text
+\`\`\`text
 src/
   App.tsx
   spacetime/
-    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and transitions
+    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and temporal UI
     SchwarzschildShader.ts    Black-hole and accretion-disk shader
-    TesseractWorld.ts         Four-dimensional geometry and corridor
+    TesseractWorld.ts         4D geometry, hypersphere and event-time field
     SpacetimeExperience.css   Immersive overlay and responsive controls
-    TesseractWorld.test.ts    Tesseract topology and rotation tests
-```
+    TesseractWorld.test.ts    Tesseract topology, rotations and slice tests
+\`\`\`
 
 ## Scope
 
