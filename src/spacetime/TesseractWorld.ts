@@ -204,6 +204,43 @@ void main() {
 }
 `;
 
+
+const beamVertexShader = \`
+varying vec2 vUv;
+varying vec3 vLocalPosition;
+void main() {
+  vUv = uv;
+  vLocalPosition = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+\`;
+
+const beamFragmentShader = \`
+precision highp float;
+uniform float uTime;
+uniform float uEventTime;
+uniform vec3 uTint;
+varying vec2 vUv;
+varying vec3 vLocalPosition;
+
+float beamNoise(vec3 p) {
+  return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+void main() {
+  float axial = clamp(vUv.y, 0.0, 1.0);
+  float localRadius = max(0.045, (1.0 - axial) * 5.4);
+  float radial = length(vLocalPosition.xz) / localRadius;
+  float edgeFade = 1.0 - smoothstep(0.26, 1.0, radial);
+  float axialFade = smoothstep(0.015, 0.18, axial) * (1.0 - smoothstep(0.72, 1.0, axial));
+  float turbulence = beamNoise(vec3(vUv * 28.0, uTime * 0.12));
+  float filaments = 0.72 + 0.28 * sin(vUv.x * 74.0 + vUv.y * 19.0 - uTime * 0.7 + uEventTime * 2.8);
+  float density = edgeFade * axialFade * filaments * (0.62 + turbulence * 0.38);
+  float alpha = density * 0.16;
+  vec3 color = uTint * (0.72 + turbulence * 0.38);
+  gl_FragColor = vec4(color, alpha);
+}
+\`;
+
 export class TesseractWorld {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 260);
@@ -213,10 +250,24 @@ export class TesseractWorld {
   private readonly hypercubeEdges = makeHypercubeEdges();
   private readonly cubeFaces = makeCubeFaces();
   private readonly dummy = new THREE.Object3D();
-  private readonly edgeGeometry = new THREE.CylinderGeometry(0.009, 0.009, 1, 8, 1, false);
-  private readonly nodeGeometry = new THREE.SphereGeometry(0.052, 16, 12);
-  private readonly edgeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  private readonly nodeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  private readonly edgeGeometry = new THREE.CylinderGeometry(0.011, 0.011, 1, 10, 1, false);
+  private readonly nodeGeometry = new THREE.SphereGeometry(0.064, 20, 16);
+  private readonly edgeMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 0.58,
+    roughness: 0.24,
+    emissive: 0x1a4657,
+    emissiveIntensity: 0.72,
+    toneMapped: false,
+  });
+  private readonly nodeMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 0.36,
+    roughness: 0.19,
+    emissive: 0x315b68,
+    emissiveIntensity: 0.95,
+    toneMapped: false,
+  });
   private readonly tesseractEdges: THREE.InstancedMesh;
   private readonly tesseractNodes: THREE.InstancedMesh;
   private readonly cellMeshes: THREE.Mesh[] = [];
@@ -229,6 +280,11 @@ export class TesseractWorld {
   private readonly temporalTrack: THREE.Group;
   private readonly temporalCursor: THREE.Mesh;
   private readonly temporalCursorHalo: THREE.Mesh;
+  private readonly temporalEchoes: Array<{ edges: THREE.InstancedMesh; nodes: THREE.InstancedMesh }> = [];
+  private readonly temporalEchoMaterials: THREE.Material[] = [];
+  private readonly volumetricBeams: THREE.Mesh[] = [];
+  private readonly beamUniforms: Array<{ uTime: { value: number }; uEventTime: { value: number }; uTint: { value: THREE.Color } }> = [];
+  private readonly beamGeometry: THREE.ConeGeometry;
   private readonly starfield: THREE.Points;
   private readonly dust: THREE.Points;
   private readonly terminal: THREE.Group;
@@ -250,6 +306,41 @@ export class TesseractWorld {
     const backLight = new THREE.PointLight(0x426aaf, 26, 70, 1.5);
     backLight.position.set(0, 3, -18);
     this.scene.add(keyLight, warmLight, backLight);
+
+    // Soft procedural light shafts: transparent cone volumes aimed toward
+    // the central geometry. These are a real-time approximation, not fog cards.
+    this.beamGeometry = new THREE.ConeGeometry(5.4, 25, 48, 12, true);
+    const beamSources = [
+      { source: new THREE.Vector3(-10, 8, 15), tint: new THREE.Color(0x4b9db8) },
+      { source: new THREE.Vector3(11, 5, 10), tint: new THREE.Color(0xb38a62) },
+      { source: new THREE.Vector3(0, -11, -13), tint: new THREE.Color(0x426f9e) },
+    ];
+    beamSources.forEach(({ source, tint }) => {
+      const target = new THREE.Vector3(0, 0, 0);
+      const direction = target.clone().sub(source).normalize();
+      const uniforms = {
+        uTime: { value: 0 },
+        uEventTime: { value: 0 },
+        uTint: { value: tint },
+      };
+      const material = new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: beamVertexShader,
+        fragmentShader: beamFragmentShader,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      const beam = new THREE.Mesh(this.beamGeometry, material);
+      beam.position.copy(source).add(target).multiplyScalar(0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+      beam.renderOrder = 2;
+      this.volumetricBeams.push(beam);
+      this.beamUniforms.push(uniforms);
+      this.scene.add(beam);
+    });
 
     // The projected tesseract's exact 1-skeleton: 16 vertices, 32 edges.
     this.tesseractEdges = new THREE.InstancedMesh(
@@ -285,6 +376,34 @@ export class TesseractWorld {
     }
     this.scene.add(this.tesseractNodes);
 
+    // Temporal afterimages: three earlier states trail the live 4D projection.
+    // Their low-opacity geometry is separate from the W cross-section control.
+    [0.15, 0.095, 0.055].forEach((opacity, index) => {
+      const echoEdgeMaterial = new THREE.MeshBasicMaterial({
+        color: index === 0 ? 0x5796a9 : 0x416b82,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const echoNodeMaterial = new THREE.MeshBasicMaterial({
+        color: 0xd0b18a,
+        transparent: true,
+        opacity: opacity * 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const edges = new THREE.InstancedMesh(this.edgeGeometry, echoEdgeMaterial, this.hypercubeEdges.length);
+      const nodes = new THREE.InstancedMesh(this.nodeGeometry, echoNodeMaterial, this.hypercubeVertices.length);
+      edges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      nodes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.temporalEchoes.push({ edges, nodes });
+      this.temporalEchoMaterials.push(echoEdgeMaterial, echoNodeMaterial);
+      this.scene.add(edges, nodes);
+    });
+
     // A tesseract has eight cubic cells. Each cell is rendered as a subtle
     // translucent 3D boundary, rather than as a stack of unrelated boxes.
     for (let axis = 0; axis < 4; axis += 1) {
@@ -310,10 +429,14 @@ export class TesseractWorld {
         const baseColor = axis === 3
           ? new THREE.Color(fixedSign > 0 ? 0x896c4d : 0x416d7b)
           : new THREE.Color(axis === 0 ? 0x3c7289 : axis === 1 ? 0x527f8b : 0x61788e);
-        const material = new THREE.MeshBasicMaterial({
+        const material = new THREE.MeshStandardMaterial({
           color: baseColor,
+          emissive: baseColor,
+          emissiveIntensity: 0.12,
+          metalness: 0.30,
+          roughness: 0.34,
           transparent: true,
-          opacity: axis === 3 ? 0.042 : 0.026,
+          opacity: axis === 3 ? 0.052 : 0.034,
           side: THREE.DoubleSide,
           depthWrite: false,
           toneMapped: false,
@@ -530,6 +653,32 @@ export class TesseractWorld {
       this.tesseractNodes.setMatrixAt(index, this.dummy.matrix);
     });
 
+    this.temporalEchoes.forEach((echo, echoIndex) => {
+      const age = (echoIndex + 1) * 0.16;
+      const echoTime = time - age * 2.2;
+      const trailOffset = new THREE.Vector3(-age * 0.62, Math.sin(t * Math.PI + echoIndex) * age * 0.24, -age * 0.18);
+      const echoProjected = this.hypercubeVertices.map((vertex) => {
+        return project4D(rotate4D(vertex, echoTime, xwPhase, ywPhase, zwPhase), 3.15).add(trailOffset);
+      });
+
+      this.hypercubeEdges.forEach(([a, b], edgeIndex) => {
+        setCylinderBetween(this.dummy, echoProjected[a], echoProjected[b]);
+        this.dummy.scale.x = 0.72;
+        this.dummy.scale.z = 0.72;
+        this.dummy.updateMatrix();
+        echo.edges.setMatrixAt(edgeIndex, this.dummy.matrix);
+      });
+
+      echoProjected.forEach((position, vertexIndex) => {
+        this.dummy.position.copy(position);
+        this.dummy.scale.setScalar(0.72);
+        this.dummy.updateMatrix();
+        echo.nodes.setMatrixAt(vertexIndex, this.dummy.matrix);
+      });
+      echo.edges.instanceMatrix.needsUpdate = true;
+      echo.nodes.instanceMatrix.needsUpdate = true;
+    });
+
     this.cellMeshes.forEach((mesh, cellIndex) => {
       const positions = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const map = this.cellIndexMaps[cellIndex];
@@ -548,6 +697,10 @@ export class TesseractWorld {
     this.hypersphereUniforms.uTime.value = elapsed;
     this.hypersphereUniforms.uSlice.value = normalizedW;
     this.hypersphereUniforms.uEventTime.value = t;
+    this.beamUniforms.forEach((uniforms) => {
+      uniforms.uTime.value = elapsed;
+      uniforms.uEventTime.value = t;
+    });
 
     this.orbitRings.rotation.y = time * 0.018;
     this.orbitRings.rotation.z = Math.sin(time * 0.12) * 0.035;
@@ -577,6 +730,16 @@ export class TesseractWorld {
     this.nodeGeometry.dispose();
     this.edgeMaterial.dispose();
     this.nodeMaterial.dispose();
+    this.temporalEchoes.forEach((echo) => {
+      echo.edges.dispose();
+      echo.nodes.dispose();
+    });
+    this.temporalEchoMaterials.forEach((material) => material.dispose());
+    this.volumetricBeams.forEach((beam) => {
+      (beam.material as THREE.Material).dispose();
+      this.scene.remove(beam);
+    });
+    this.beamGeometry.dispose();
     this.tesseractEdges.dispose();
     this.tesseractNodes.dispose();
 
