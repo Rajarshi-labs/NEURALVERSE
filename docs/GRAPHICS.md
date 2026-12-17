@@ -1,38 +1,44 @@
-# Graphics and GPU engineering policy
+# Graphics and numerical methods
 
-## Current renderer
+## Black-hole environment
 
-Release 0.1.0 uses Three.js `WebGLRenderer` with a WebGL 2 path. Mode A is a real-time 3D scene rather than a video: its 99 neural units and 2,144 weighted connections are generated from the model topology. Each hidden layer distributes neuron positions through the interior of a 3D spherical volume instead of a flat plane or hollow shell. Weighted paths are merged into fine, surface-lit tube geometry. The overview limits visible paths to the strongest three actual incoming weights per target neuron; clicking a neuron reveals all its incident connections and its own branching morphology. Forward pulses are driven by activation × weight, while reverse pulses are driven by the measured gradient during training. A scripted camera flight, free-flight controls, depth particles, restrained high-threshold bloom, color fringing, vignette and subtle film grain provide the cinematic presentation. The model trains separately in a Web Worker; rendering does not perform the learning.
+The black-hole environment uses Three.js `WebGLRenderer` with a GLSL 3.0 full-screen fragment shader. Each fragment constructs an observer ray and estimates its impact parameter. Rays outside the strong-lensing region can take a direct procedural-sky path; other rays are numerically advanced through a Schwarzschild-inspired central-force approximation.
 
-## WebGPU
+The shader includes:
 
-WebGPU is a planned progressive enhancement. A capability probe can establish whether `navigator.gpu` is exposed, but availability alone does not mean this project is using WebGPU. A future WebGPU backend must:
+- Bounded numerical path integration.
+- A capture threshold near the approximate event horizon.
+- Accretion-disk intersection and procedural emission.
+- A photon-sphere glow approximation.
+- Procedural starfield and nebula background.
 
-1. Initialize asynchronously and handle adapter/device failure.
-2. Keep a WebGL 2 path available.
-3. Test shader and resource parity across both renderers.
-4. Handle device loss and renderer recreation.
-5. Be measured on real Windows, macOS, Android and iOS hardware.
-6. Avoid using GPU-compute APIs to claim work that still runs on the CPU.
+The output is a real-time visual approximation. It is not a full general-relativity solver, Kerr model, physically complete accretion-disk simulation, or a reproduction of the film's DNGR renderer.
 
-## Performance rules
+## Four-dimensional environment
 
-- Cap device pixel ratio and permit adaptive render scale.
-- Prefer instancing and batched geometry for large repeated populations.
-- Avoid unbounded allocations in animation loops.
-- Dispose GPU resources and event listeners on unmount.
-- Pause or reduce rendering when the tab is hidden.
-- Respect `prefers-reduced-motion`.
-- Monitor frame time, not just reported FPS.
-- Profile thermal throttling on long mobile sessions.
+The tesseract is defined in four coordinates and rotated across all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW. The transformed points are projected into 3D.
 
-## Fallbacks
+A unit 4D hypersphere satisfies:
 
-A browser without WebGL 2 receives a CSS fallback surface and usable application shell. The production app should not fail merely because a GPU feature is missing. A CPU/WASM model runtime remains a separate concern from WebGL rendering.
+`x² + y² + z² + w² = 1`
 
-## Honesty requirements
+At a fixed W-coordinate, the visible 3D cross-section has radius:
 
-- WebGL rendering is not the same as GPU-based AI training.
-- A `navigator.gpu` check is not evidence that WebGPU rendering is active.
-- Do not advertise million-particle support until measured on defined reference hardware.
-- Do not promise a fixed frame rate across unknown consumer hardware.
+`r(w) = sqrt(1 - w²)`
+
+T is a separate parameter controlling the selected geometric state. The displayed corridor, projection, and cross-section are visualization methods; they do not make a fourth spatial direction directly visible to a physical display.
+
+## Performance policy
+
+- Keep ray-tracing resolution bounded and profile on real hardware.
+- Tune integration steps and shader arithmetic against measured frame time.
+- Use buffered or instanced geometry for repeated structures.
+- Avoid unbounded per-frame allocations.
+- Dispose renderer resources, geometry, materials, controls, observers, and event listeners.
+- Do not promise a fixed FPS or VRAM budget until measured on defined hardware.
+
+## Verification policy
+
+The repository's validation pipeline runs `glslangValidator` on extracted named and inline GLSL shader pairs, then performs TypeScript checking, unit tests, and a Vite production build.
+
+The GLSL validator checks shader syntax in its own compiler environment. It does not replace runtime compilation in the target browser, WebGL driver compatibility testing, visual review, context-loss testing, or performance/thermal measurement.

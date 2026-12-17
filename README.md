@@ -1,106 +1,142 @@
+<div align="center">
+
 # NEURALVERSE
 
-**Two independent computational worlds. One interactive universe.**
+**An interactive real-time exploration of curved spacetime, four-dimensional geometry, and temporal evolution.**
 
-NEURALVERSE is an experimental WebGL platform for exploring artificial intelligence and generative digital environments. The first development slice ships the application shell and **Mode A — Real Intelligence**. **Mode B — Artificial Universe** has its own route and product boundary, but its independent simulation engine is intentionally scheduled as the next milestone.
+[Live experience](https://rajarshi-labs.github.io/NEURALVERSE/) · [Source branch](https://github.com/Rajarshi-labs/NEURALVERSE/tree/spacetime-experience) · [Development PR](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1)
 
-> The first live model is a real, browser-side 2–32–32–32–1 multilayer perceptron trained on XOR. The displayed activations and weights are read from the model state; they are not fabricated for the visualization.
+[![CI](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml/badge.svg?branch=spacetime-experience)](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-## Current release: 0.1.0
+</div>
 
-- Cinematic landing page with a custom Three.js/WebGL neural field.
-- Separate entry points for Real Intelligence and Artificial Universe.
-- Full-screen, spatial 3D neural workspace; the network is the interface rather than a dashboard illustration.
-- A guided cinematic camera flight that transitions into free-flight navigation (WASD + mouse drag, R/F vertical movement).
-- Hidden layers are distributed through 3D spherical volumes rather than flat planes.
-- Weighted connections are fine 3D axon filaments with surface lighting. The overview shows the strongest three actual incoming weights per neuron; selecting a neuron reveals its full connected paths and branching morphology.
-- Forward signal pulses follow active weighted paths; reverse amber pulses show measured gradients while training.
-- Real MLP with tanh hidden layers, a sigmoid output, Xavier initialization, full-batch backpropagation and Adam optimization, trained in a dedicated Web Worker.
-- Contextual neuron trace: weighted input, bias, activation and incoming weights from the live model snapshot.
-- Minimal live HUD with XOR input selection, train/pause/reset and live epoch, loss, accuracy and output.
-- Pause is worker-acknowledged: after the pause acknowledgement, the worker cannot advance or publish another training epoch.
-- Reduced-motion support, mobile layout, WebGL initialization fallback and resource cleanup.
-- Separate docs for architecture, graphics decisions and the release roadmap.
+> **Project status:** Experimental release candidate. The current experience is developed on `spacetime-experience`. The default `main` branch is intentionally preserved as the previous baseline until browser-level review is complete.
 
-## Requirements
+## Overview
 
-- Node.js **22.12+** (Vite 8 requirement).
-- npm 10+ recommended.
-- A browser with WebGL 2 for the full 3D experience. A compatible GPU driver is required for hardware acceleration.
+NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines three connected elements:
+
+1. **Black-hole approach** — a real-time, Schwarzschild-inspired rendering of gravitational lensing, a capture shadow, a photon-ring approximation, and a procedural accretion disk.
+2. **Four-dimensional spatial environment** — a tesseract-based scene with six independent 4D rotation planes, perspective projection, and an interactive W-coordinate hypersphere cross-section.
+3. **Temporal evolution** — a separate T parameter that lets the viewer scrub, play, and pause deterministic geometric states.
+
+The spatial model is represented as `(x, y, z, w; t)`: W is the fourth spatial coordinate; T is a separate event-time parameter.
+
+## Highlights
+
+- Tesseract topology: **16 vertices, 32 edges, and 8 cubic cells**.
+- Rotations across **XY, XZ, XW, YZ, YW, and ZW** coordinate planes.
+- Four-dimensional-to-three-dimensional perspective projection.
+- Hypersphere cross-section radius for a unit hypersphere: `r(w) = sqrt(1 - w²)`.
+- Custom GLSL ray integration for the black-hole environment.
+- Procedural accretion-disk shading, starfield, nebula, volumetric-style plasma, atmospheric halo, and temporal echoes.
+- Camera orbit, free-flight navigation, scene transitions, and fullscreen mode.
+- Two rendering presets, including an internal target of up to **7680 × 4320**, subject to device limits.
+
+## Technology
+
+| Area | Tools |
+|---|---|
+| Application | React, TypeScript, Vite |
+| 3D rendering | Three.js, WebGL 2 |
+| Shaders | GLSL 3.0 |
+| Testing | Vitest, TypeScript, glslangValidator |
+| Deployment | GitHub Pages |
+
+## Try it
+
+Open the [live experience](https://rajarshi-labs.github.io/NEURALVERSE/) in a desktop browser with WebGL 2 enabled. A compatible GPU driver is recommended.
+
+### Controls
+
+| Environment | Input | Action |
+|---|---|---|
+| Black-hole approach | Drag | Orbit the observer |
+| Black-hole approach | Scroll | Approach or retreat |
+| Black-hole approach | E | Enter the 4D environment when close enough |
+| 4D environment | W slider | Change the spatial cross-section |
+| 4D environment | T slider | Scrub the temporal state |
+| 4D environment | Play / Pause | Animate or hold T |
+| 4D environment | WASD + mouse | Fly and look around |
+| 4D environment | V | Enter or exit the visible volume |
+| 4D environment | C | Center the exterior view |
+| 4D environment | Backspace | Return to the black-hole scene |
+| Either | Fullscreen control | Toggle fullscreen |
 
 ## Run locally
 
-```bash
-npm install
-npm run dev
+**Requirements:** Node.js 22.12 or later and npm.
+
+```powershell
+git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
+cd NEURALVERSE
+npm.cmd install
+npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. The development server binds to `0.0.0.0` so it can also be opened from another device on the same network.
+Open the local URL printed by Vite.
 
-## Quality checks
+### Quality checks
 
-```bash
-npm run typecheck
-npm test
-npm run build
-npm run preview
+```powershell
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run validate:shaders
+npm.cmd run build
 ```
 
-The GitHub Actions workflow runs type checking, unit tests and a production build on pushes and pull requests.
+The shader validation command requires `glslangValidator` from the Khronos GLSL reference compiler. GitHub Actions installs it automatically and runs shader validation, type checking, unit tests, and a production build.
 
-## Controls
+## Rendering and performance
 
-### Home
-- **Enter Real Intelligence** or press `A` to open Mode A.
-- **Artificial Universe** or press `B` to open the Mode B development preview.
-- Use **Immersive** to request browser fullscreen. Press Escape to exit.
+The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**. The actual size is capped by the WebGL device's texture, renderbuffer, and viewport limits. This is an internal render target—not a guarantee of native 8K display output. The monitor's physical resolution still determines the final displayed image.
 
-### Mode A
-- The opening camera sequence flies through the 3D neural volumes; press any movement key or drag to take control early.
-- Use `W A S D` to fly, drag the mouse to look, `R / F` to move vertically, and the scroll wheel to move along the viewing direction.
-- Click a neuron to move the camera toward it and inspect its weighted input (`z`), bias, signed activation and incoming weights.
-- Choose one of the four XOR inputs to change the live forward pass.
-- Start / pause backpropagation training. Reset restores the seeded model.
+The volumetric-style shader uses 72 samples per visible ray. High render targets can increase GPU memory use and reduce frame rate. Use **BALANCED** on devices that struggle with the maximum preset.
 
-## Architecture
+## Scientific scope and limitations
+
+NEURALVERSE is an interactive scientific-fiction visualization, not a validated astrophysics simulator.
+
+- The black-hole scene is a **Schwarzschild-inspired visual approximation**. It is not a complete general-relativity solver, a Kerr rotating-black-hole model, or the proprietary DNGR renderer used for *Interstellar*.
+- A 2D display cannot show four spatial dimensions directly. The fourth coordinate is represented through mathematical rotations, projections, and cross-sections.
+- T is an authored event-state parameter, not a physical time-travel mechanism.
+- Shader compilation and CI success do not prove identical output across browsers, GPUs, and graphics drivers.
+
+See [Scientific scope](docs/SCIENTIFIC_SCOPE.md), [Graphics methods](docs/GRAPHICS.md), and [Verification status](docs/VERIFICATION.md) for the assumptions and release limits.
+
+## Repository layout
 
 ```text
 src/
-  App.tsx                      Application shell and world routing
-  components/NeuralBackdrop    Landing WebGL neural field
-  mode-a/CinematicNetworkCanvas.tsx  Live 3D neural field, fly-through and post-processing
-  engine/mlp.ts                Actual MLP forward/backpropagation
-  engine/training.worker.ts    Isolated training loop
-  engine/capabilities.ts       Non-invasive WebGL 2 / WebGPU capability probe
-  mode-a/                      Independent Real Intelligence experience
-  mode-b/                      Reserved for the independent generative engine
-  styles/global.css            Visual system and responsive layouts
-
+  App.tsx
+  main.tsx
+  spacetime/
+    SpacetimeExperience.tsx
+    SpacetimeExperience.css
+    SchwarzschildShader.ts
+    TesseractWorld.ts
+    TesseractWorld.test.ts
+  styles/
+    global.css
 docs/
   ARCHITECTURE.md
   GRAPHICS.md
   ROADMAP.md
+  SCIENTIFIC_SCOPE.md
   VERIFICATION.md
+scripts/
+  validate-shaders.mjs
 ```
 
-Mode A and Mode B must not import one another. Shared code belongs in `src/engine` or `src/components` only when it is genuinely mode-agnostic.
+## Branches
 
-## Graphics policy
-
-The production renderer in this release is Three.js `WebGLRenderer` (WebGL 2). WebGPU is a progressive enhancement target, not a requirement for accessing the product. Do not claim WebGPU compute is active until a real backend has been implemented, selected, and tested on supported browsers. Likewise, do not interpret the 3D rendering of the MLP as the computation itself: the MLP runs in a Web Worker; Three.js visualizes its real state.
-
-## Deployment
-
-This is a Vite static application. Build with `npm run build` and publish the `dist/` directory through Netlify, GitHub Pages (with the correct base path), Cloudflare Pages or another static host. No API keys or backend service are needed for the current XOR experiment.
-
-## Known limitations in 0.1.0
-
-- The current training model is a 2–32–32–32–1 MLP (99 neurons and 2,144 trainable connections) trained on four XOR samples. It is a real, inspectable neural network, but not a general-purpose deep-learning platform or a large-model training environment.
-- The forward signal animation visualizes source activation multiplied by the corresponding live weight; reverse amber pulses visualize the measured weight gradients during training. These are explanatory visual encodings of the forward and backward passes, not a physical simulation of electrons.
-- Mode B is a separate coming-soon experience. Its procedural simulation engine has not shipped yet.
-- GitHub Actions validates dependencies, TypeScript, unit tests and the production bundle. A manual browser/GPU compatibility matrix is still required before calling the experience production-ready.
-- GPU performance varies by browser, driver, device thermal state and screen resolution. Quality scaling and compatibility fallbacks are required for a stable public release.
+| Branch | Purpose |
+|---|---|
+| `main` | Preserved baseline; not replaced by the experimental release candidate |
+| `spacetime-experience` | Active source branch for the current experience |
+| `gh-pages` | Generated static website artifact only |
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+Released under the [MIT License](LICENSE).
