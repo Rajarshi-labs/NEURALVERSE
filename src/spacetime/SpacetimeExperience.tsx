@@ -436,6 +436,7 @@ void main() {
           yaw = -0.16;
           pitch = 0.27;
           setDistance(30);
+          tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
           tesseractEntryActive = false;
           tesseractEntryStart = null;
@@ -449,6 +450,7 @@ void main() {
           // Start outside the first frame and look down the receding corridor.
           // Begin beyond the spatial object, then glide inward toward it.
           // Controls remain locked during the entrance shot to preserve framing.
+          tesseract.cancelCameraTransition();
           tesseract.camera.position.set(0, 1.35, 38);
           tesseract.camera.lookAt(0, 0, 0);
           eventTimeDirection = 1;
