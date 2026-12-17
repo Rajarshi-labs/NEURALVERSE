@@ -470,7 +470,7 @@ void main() {
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
           <button
-              className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`
+              className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
               title={cinematicQuality ? 'Maximum 8K internal rendering enabled' : 'Enable maximum 8K internal rendering'}
