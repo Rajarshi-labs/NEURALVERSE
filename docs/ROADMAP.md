@@ -2,7 +2,7 @@
 
 ## Current release candidate: spacetime experience
 
-- [x] Dedicated `spacetime-experience` branch; preserve `main` as the baseline.
+- [x] Promote the tested spacetime experience to the default `main` branch through a squash merge.
 - [x] Full-screen WebGL 2 scene controller and phase switching.
 - [x] GLSL black-hole ray-integration approximation.
 - [x] Procedural accretion-disk shading, starfield, and photon-sphere glow approximation.
