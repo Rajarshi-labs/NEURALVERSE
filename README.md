@@ -1,107 +1,84 @@
 # NEURALVERSE
 
-**An interactive journey through spacetime and computation.**
+**An immersive, real-time journey through curved spacetime and four-dimensional geometry.**
 
-NEURALVERSE is a real-time WebGL experience. The current **spacetime-experience** branch changes the former diagram-first Real Intelligence scene into two connected environments: a black-hole approach field and an explorable four-dimensional hypercube corridor.
+NEURALVERSE is an original browser-based WebGL experience. It is designed as a continuous visual journey rather than an AI dashboard or a training demo.
 
-This is a live renderer, not a pre-rendered film. The GPU runs a custom fragment shader for the black-hole view, while Three.js renders the 4D geometry after mathematical rotation and projection.
+## Environments
 
-## Current experience
+### 1. The black-hole approach
 
-### Gargantua — Schwarzschild-inspired lensing
+A custom GLSL fragment shader renders a Schwarzschild-inspired black hole scene:
 
-- A full-screen GLSL 3.0 fragment shader traces light rays through an approximate static, spherically symmetric gravitational field.
-- The ray path is integrated in the shader with an RK4-style update.
-- The field renders a dark capture region, an approximate photon-sphere glow, a procedural accretion disk, Doppler-like brightness variation and a procedurally generated starfield.
-- A short automatic approach sequence introduces the black hole; drag or scroll at any time to take control.
-- Double-click to reset the observer view. At close range, use the on-screen control or press **E** to enter the next environment.
+- Gravitational light bending using a real-time numerical ray integration.
+- A dark capture shadow and a narrow photon-ring approximation.
+- A procedural accretion disk with turbulent structure, temperature variation and directional brightness.
+- A generated deep-space starfield and subtle nebular dust.
+- A slow introductory camera move, followed by orbit and approach controls.
 
-**Scientific scope:** this is a Schwarzschild-inspired real-time visual approximation. It is not the Interstellar DNGR renderer, does not solve the full Kerr metric for a spinning black hole, and is not a validated astrophysics simulator.
+The renderer is an original scientific-fiction visualization. It is not a reproduction of *Interstellar*, its proprietary DNGR pipeline, or its exact shots. The black-hole field is a visual approximation, not a validated general-relativity solver or a full Kerr black-hole simulation.
 
-### Tesseract — a 4D geometry corridor
+### 2. The four-dimensional corridor
 
-- The central hypercube has **16 four-dimensional vertices and 32 edges**.
-- Its vertices undergo rotations in the XY, YZ, XZ, XW, YW and ZW planes.
-- A perspective projection maps the rotated 4D coordinates into the 3D scene.
-- Nineteen W-coordinate slices are arranged as a corridor, with translucent cell faces and fibres joining corresponding vertices between neighbouring slices.
-- Move the W-coordinate slider to emphasise a different cross-section.
-- Use **W A S D**, mouse-look and the scroll wheel to navigate the corridor. Press **Backspace** to return to the black-hole field. Scene changes use a brief fade to black.
+The second environment is a mathematical tesseract exploration:
 
-The tesseract is a mathematically defined four-dimensional object represented through three-dimensional projections and cross-sections. A conventional display cannot show a fourth spatial dimension directly.
+- 16 four-dimensional vertices and 32 hypercube edges.
+- Rotations in the XY, YZ, XZ, XW, YW and ZW planes.
+- Perspective projection from four dimensions into the three-dimensional scene.
+- A corridor of W-coordinate cross-sections.
+- Translucent cell faces and links between corresponding vertices.
+- A W-coordinate slider to emphasize different cross-sections.
 
-## The live learning connection
+A screen cannot display a fourth spatial dimension directly. NEURALVERSE represents it through mathematically defined rotations and three-dimensional projections.
 
-The existing 2–32–32–32–1 XOR multilayer perceptron still trains in a dedicated Web Worker using full-batch backpropagation and Adam. Actual activation, gradient and loss measurements modulate selected visual parameters in both environments.
+## Controls
 
-This small model is an interactive learning signal source; it is not a general-purpose AI model and it does not calculate the black-hole geometry.
+| Environment | Input | Action |
+|---|---|---|
+| Black-hole approach | Drag | Orbit the observer |
+| Black-hole approach | Scroll | Approach or retreat |
+| Black-hole approach | Cross button / E | Enter the four-dimensional environment when close to the horizon |
+| Tesseract corridor | W A S D | Fly through the environment |
+| Tesseract corridor | Drag | Look around |
+| Tesseract corridor | Scroll | Move along the view direction |
+| Tesseract corridor | W-coordinate slider | Change the emphasized cross-section |
+| Tesseract corridor | Backspace | Return to the black-hole environment |
+| Either | R | Restart the journey |
+| Either | Fullscreen control | Enter or exit fullscreen |
 
-## Requirements
+## Run locally
 
-- Node.js **22.12+** and npm.
-- A browser with a working WebGL 2 context and current GPU drivers.
-- The black-hole fragment shader is computationally heavier than the former network diagram. It skips numerical integration for rays outside the strong-lensing region and caps internal render resolution; frame rate still depends on the browser, GPU, driver and screen size.
-
-## Run this branch locally
-
-From your existing repository folder in PowerShell:
+Requirements: Node.js 22.12+ and npm.
 
 ```powershell
-git fetch origin
-git checkout spacetime-experience
+git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
+cd NEURALVERSE
 npm.cmd install
 npm.cmd run dev
 ```
 
 Open the localhost URL printed by Vite.
 
-To return to the current main branch:
+## Rendering and performance
 
-```powershell
-git checkout main
-```
+The renderer uses WebGL 2, native CSS-pixel resolution up to a 1920-pixel width cap, and a restrained bloom pass. Actual frame rate depends on the browser, graphics driver, display resolution and GPU. The project has not been benchmarked across hardware.
 
-## Controls
-
-| Environment | Control | Action |
-|---|---|---|
-| Black hole | Drag | Change observer direction |
-| Black hole | Scroll | Approach / retreat (interrupts the intro) |
-| Black hole | Double-click | Reset observer view |
-| Black hole | Double-click | Reset observer view |
-| Black hole | E | Enter the tesseract |
-| Tesseract | W A S D + mouse drag | Fly and look |
-| Tesseract | Scroll | Move along the view direction |
-| Tesseract | W-slice slider | Change the emphasised 4D cross-section |
-| Tesseract | Backspace | Return to black hole |
-
-The training controls remain in the lower HUD: train, pause and reset. Pause is acknowledged by the worker; after that acknowledgement, no old scheduled callback can advance another epoch.
-
-## Architecture
+## Project structure
 
 ```text
 src/
   App.tsx
-  mode-a/ModeA.tsx                 Spacetime experience entry point
   spacetime/
-    SpacetimeExperience.tsx       Scene lifecycle, controls and learning bridge
-    SchwarzschildShader.ts        GLSL 3.0 ray integration and black-hole shading
-    TesseractWorld.ts             4D hypercube, projection and time-slice corridor
-    SpacetimeExperience.css       Minimal immersive HUD
-    TesseractWorld.test.ts        4D topology and rotation tests
-  engine/
-    mlp.ts                        Actual XOR model and Adam optimizer
-    training.worker.ts            Isolated training, pause and reset protocol
+    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and transitions
+    SchwarzschildShader.ts    Black-hole and accretion-disk shader
+    TesseractWorld.ts         Four-dimensional geometry and corridor
+    SpacetimeExperience.css   Immersive overlay and responsive controls
+    TesseractWorld.test.ts    Tesseract topology and rotation tests
 ```
 
-## Verification and limitations
+## Scope
 
-The draft pull request runs the repository's TypeScript checks, unit tests and production build. Those checks do not compile the GLSL on a physical GPU or prove how cinematic the scene looks in a browser. No frame-time, VRAM, thermal or GPU compatibility matrix has been measured yet.
-
-The current model is still the 99-neuron XOR network. The new 4D world is a mathematical visualization, not a physical time machine or a true haptic 4D device. The black-hole renderer is an approximation, not a reproduction of the film's proprietary visual-effects pipeline.
-
-## Review branch
-
-The spacetime work is kept on the separate `spacetime-experience` branch and in draft pull request [#1](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1). It has not been merged into `main`.
+NEURALVERSE is an original interactive visualization inspired by cinematic depictions of spacetime. It does not use or reproduce movie footage, proprietary film assets, or the exact scenes from any film.
 
 ## License
 
