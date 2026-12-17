@@ -179,7 +179,7 @@ export default function SpacetimeExperience({ onBack, onImmersive }: Props) {
     const renderPass = new RenderPass(blackHoleScene, blackHoleCamera);
     const composer = new EffectComposer(renderer);
     composer.addPass(renderPass);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.72, 0.66, 0.72);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.40, 0.34, 0.90);
     composer.addPass(bloom);
     const transitionPass = new ShaderPass({
       uniforms: {
@@ -232,7 +232,9 @@ void main() {
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      const renderScale = Math.min(0.82, 1440 / width);
+      // Render at native CSS-pixel resolution: sub-native rendering was visibly soft.
+      // Cap only ultrawide/4K widths to keep the RTX 3050 memory budget predictable.
+      const renderScale = Math.min(1.0, 2048 / width);
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
@@ -328,14 +330,14 @@ void main() {
           pitch = 0.27;
           setDistance(30);
           tesseract.controls.enabled = false;
-          bloom.strength = 0.72;
+          bloom.strength = 0.40;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
           tesseract.camera.position.set(0, 1.2, 57);
           tesseract.camera.lookAt(0, 0, 0);
           tesseract.controls.enabled = true;
-          bloom.strength = 0.38;
+          bloom.strength = 0.24;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
