@@ -216,9 +216,13 @@ void main() {
     const resize = () => {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
-      // Native-resolution rendering avoids the softness caused by upscaling.
-      // A 1920px cap prevents excessive fragment cost on 4GB GPUs.
-      const renderScale = Math.min(1, 1920 / width);
+      // Supersample modestly for crisp edges while keeping a strict GPU pixel
+      // budget for 4GB cards. Internal render width can reach 2400px.
+      const renderScale = Math.min(
+        1.2,
+        2400 / width,
+        Math.sqrt(2_600_000 / (width * height)),
+      );
       const renderWidth = Math.max(1, Math.floor(width * renderScale));
       const renderHeight = Math.max(1, Math.floor(height * renderScale));
       renderer.setSize(renderWidth, renderHeight, false);
