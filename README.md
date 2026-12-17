@@ -28,10 +28,11 @@ The renderer is an original scientific-fiction visualization. It is not a reprod
 The spatial environment uses the mathematical structure of a tesseract and a hypersphere:
 
 - A tesseract with 16 vertices, 32 edges and eight cubic cells.
-- Rotations in planes involving W as well as ordinary spatial planes.
+- Independent rotations in all six 4D coordinate planes: XY, XZ, XW, YZ, YW and ZW.
 - Perspective projection from four spatial coordinates into a three-dimensional scene.
 - A 3D hypersphere cross-section whose radius follows \`r(w) = sqrt(1 - w*w)\` for a unit 4D hypersphere.
-- Volumetric shader filaments, orbital structures, dust and a deep-space field.
+- A 72-step per-ray volumetric plasma integration, a separate atmospheric halo, procedural light shafts, sparse temporal echoes, dust and a deep-space field.
+- An animated camera dive into the visible 3D hypersphere cross-section, with double-sided volume rendering and a one-click exit to the composed exterior view.
 
 A screen cannot display a fourth spatial dimension directly. NEURALVERSE represents it through mathematically defined rotations, projections and cross-sections.
 
@@ -43,7 +44,8 @@ Time is not treated as the W spatial axis. It is an independent event coordinate
 - Its cursor marks the selected event-time position.
 - A timeline slider moves through past, present and future states.
 - Play/pause controls animate the time coordinate.
-- Scrubbing T changes the projected 4D object's state and the hypersphere's temporal shader pattern while W independently controls the spatial cross-section.
+- Scrubbing T deterministically changes the projected 4D object's orientation and hypersphere state while W independently controls its spatial cross-section.
+- Pausing T freezes the main geometric pose and temporal cursor; slower ambient plasma and background motion continue.
 - A 4.8-second eased camera entrance and a longer eased fade make the transition feel like entering the scene rather than switching views.
 
 This is an interactive visualization of a higher-dimensional mathematical model. It does not assert that people can physically access other times or move through a fourth spatial direction.
@@ -59,6 +61,8 @@ This is an interactive visualization of a higher-dimensional mathematical model.
 | Temporal environment | T slider | Scrub between past, present and future states |
 | Temporal environment | Play/Pause | Animate or freeze the event-time coordinate |
 | Spatial environment | W A S D | Fly through the environment |
+| Spatial environment | V / Enter Volume | Glide into the visible hypersphere cross-section |
+| Spatial environment | C / Center View | Return to the composed exterior camera |
 | Spatial environment | Drag | Look around |
 | Spatial environment | Scroll | Move along the view direction |
 | Either | R / restart control | Restart the journey |
@@ -79,7 +83,7 @@ Open the localhost URL printed by Vite.
 
 ## Rendering and performance
 
-The renderer uses WebGL 2, antialiasing and a **MAXIMUM 8K** internal render target (up to 7680×4320 / 33.18 megapixels) in both environments. The preset removes the previous arbitrary pixel budget and supersampling cap; the only limit is the active GPU/browser's maximum texture, renderbuffer and viewport dimensions. A Balanced option remains available. The 4D volume uses a 64-sample per-ray integration with domain-warped plasma filaments, temporal density animation, directional scattering and self-emission. A separately shaded atmospheric halo, high-detail tesseract edges, procedural light shafts, nebula, temporal afterimages, selective bloom and subtle chromatic/filmic finishing complete the 4D composition. The camera has a composed entrance move and can be recentered with the CENTER VIEW button or C key. The temporal timeline runs smoothly from past to future and back. This is an extremely heavy real-time setting and may exceed GPU memory or cause frame drops on some systems. Actual output resolution is displayed in the interface and may be lower than 8K when the graphics device reports smaller hardware limits. The project has passed GitHub TypeScript, unit-test and production-build checks. These checks do not compile every GLSL shader on a user's specific graphics driver, prove physical correctness of the visual approximation, or certify frame rate. Perform a real browser/GPU review before presenting this as a finished public release.
+The renderer uses WebGL 2, antialiasing and a **MAXIMUM 8K** internal render target (up to 7680×4320 / 33.18 megapixels) in both environments. The preset removes the previous arbitrary pixel budget and supersampling cap; the only limit is the active GPU/browser's maximum texture, renderbuffer and viewport dimensions. A Balanced option remains available. The 4D volume uses a 72-sample per-ray integration with domain-warped plasma filaments, temporal density animation, directional scattering and self-emission. A separately shaded atmospheric halo, high-detail tesseract edges, procedural light shafts, nebula, temporal afterimages, selective bloom and subtle chromatic/filmic finishing complete the 4D composition. The camera has a composed entrance move, an animated hypersphere interior dive and a recenter action. The T timeline scrubs deterministic geometric states and plays smoothly from past to future and back. This is an extremely heavy real-time setting and may exceed GPU memory or cause frame drops on some systems. Actual output resolution is displayed in the interface and may be lower than 8K when the graphics device reports smaller hardware limits. The project has passed GitHub TypeScript, unit-test and production-build checks. These checks do not compile every GLSL shader on a user's specific graphics driver, prove physical correctness of the visual approximation, or certify frame rate. Perform a real browser/GPU review before presenting this as a finished public release.
 
 ## Project structure
 
