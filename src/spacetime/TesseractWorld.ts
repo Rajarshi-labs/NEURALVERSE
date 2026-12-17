@@ -212,7 +212,7 @@ void main() {
 `;
 
 
-const beamVertexShader = \`
+const beamVertexShader = `
 varying vec2 vUv;
 varying vec3 vLocalPosition;
 void main() {
@@ -220,9 +220,9 @@ void main() {
   vLocalPosition = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
-\`;
+`;
 
-const beamFragmentShader = \`
+const beamFragmentShader = `
 precision highp float;
 uniform float uTime;
 uniform float uEventTime;
@@ -246,7 +246,7 @@ void main() {
   vec3 color = uTint * (0.72 + turbulence * 0.38);
   gl_FragColor = vec4(color, alpha);
 }
-\`;
+`;
 
 export class TesseractWorld {
   readonly scene = new THREE.Scene();
