@@ -593,3 +593,44 @@
   .spacetime-time-labels { font-size: 5px; }
   .spacetime-time-play { min-height: 25px; font-size: 6px; }
 }
+
+
+/* Explicit UHD rendering preset. It only appears inside the 4D scene. */
+.spacetime-quality-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(164, 191, 194, .24);
+  background: rgba(3, 8, 13, .48);
+  color: rgba(190, 208, 207, .66);
+  font: 700 7px ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .13em;
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+  pointer-events: auto;
+}
+.spacetime-quality-button:hover {
+  color: #f0eee6;
+  border-color: rgba(199, 219, 214, .62);
+}
+.spacetime-quality-button.is-active {
+  color: #ecd0a5;
+  border-color: rgba(212, 174, 125, .54);
+  background: linear-gradient(110deg, rgba(168, 119, 67, .15), rgba(12, 22, 28, .68));
+  box-shadow: inset 0 0 18px rgba(202, 157, 103, .07), 0 0 18px rgba(181, 142, 98, .08);
+}
+.spacetime-quality-button.is-active svg {
+  filter: drop-shadow(0 0 5px rgba(226, 186, 128, .72));
+}
+@media (max-width: 680px) {
+  .spacetime-quality-button {
+    min-height: 26px;
+    padding: 0 7px;
+    gap: 5px;
+    font-size: 6px;
+    letter-spacing: .07em;
+  }
+}
