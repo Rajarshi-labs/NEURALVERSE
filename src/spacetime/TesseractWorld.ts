@@ -145,44 +145,8 @@ varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
 varying vec3 vViewPosition;
 
-float hash31(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
-
-float noise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float n000 = hash31(i);
-  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-  float x00 = mix(n000, n100, f.x);
-  float x10 = mix(n010, n110, f.x);
-  float x01 = mix(n001, n101, f.x);
-  float x11 = mix(n011, n111, f.x);
-  return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-}
-
-float fbm3(vec3 p) {
-  float value = 0.0;
-  float amplitude = 0.5;
-  for (int octave = 0; octave < 5; octave++) {
-    value += noise3(p) * amplitude;
-    p *= 2.03;
-    amplitude *= 0.48;
-  }
-  return value;
-}
-
 void main() {
-  // Integrate radiance through the complete 3D interior of the W-slice sphere.
+  // Integrate a dense, animated plasma volume through the 3D W-slice.
   vec3 rayOrigin = uCameraLocal;
   vec3 rayDirection = normalize(vLocalPosition - rayOrigin);
   float b = dot(rayOrigin, rayDirection);
@@ -199,55 +163,55 @@ void main() {
 
   vec3 radiance = vec3(0.0);
   float transmittance = 1.0;
-  const int VOLUME_STEPS = 96;
+  const int VOLUME_STEPS = 64;
   float stepLength = segmentLength / float(VOLUME_STEPS);
   float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  float timePhase = uTime * 0.12 + uEventTime * 3.4;
 
   for (int i = 0; i < VOLUME_STEPS; i++) {
-    float distanceAlongRay = tStart + (float(i) + jitter) * stepLength;
-    vec3 p = rayOrigin + rayDirection * distanceAlongRay;
+    float alongRay = tStart + (float(i) + jitter) * stepLength;
+    vec3 p = rayOrigin + rayDirection * alongRay;
 
-    // Multi-scale domain-warped turbulence: cloud bodies, ridges and fine plasma threads.
-    float slowPhase = uTime * 0.07 + uEventTime * 2.15;
-    vec3 warp = vec3(
-      fbm3(p * 2.2 + vec3(slowPhase, 1.7, uSlice)),
-      fbm3(p * 2.4 + vec3(4.1, -slowPhase * 0.7, uEventTime)),
-      fbm3(p * 2.1 + vec3(uSlice * 2.0, 3.2, slowPhase * 0.8))
-    );
-    vec3 q = p * 4.6 + (warp - 0.5) * 2.2;
-    float cloudA = fbm3(q * 1.15);
-    float cloudB = fbm3(q * 2.8 + vec3(2.4, -uTime * 0.045, uEventTime * 3.0));
+    // Analytic domain warping creates layered turbulent clouds and fine threads.
+    float warpA = sin(p.y * 3.2 + timePhase + uSlice * 1.7);
+    float warpB = cos(p.z * 3.8 - timePhase * 0.72 + p.x * 1.6);
+    vec3 q = p * 4.35 + vec3(warpA, warpB, warpA - warpB) * 0.72;
+    float broad = sin(q.x * 1.75 + q.y * 0.82 + timePhase * 0.32)
+                * cos(q.z * 1.62 - q.y * 0.68);
+    float fine = sin(q.x * 4.4 - q.z * 3.2 + timePhase * 1.3)
+               * cos(q.y * 4.0 + q.z * 2.65 - uTime * 0.21);
     float angle = atan(p.z, p.x);
-    float helical = sin(angle * 12.0 + p.y * 10.0 + cloudA * 8.0 - uTime * 0.18 + uEventTime * 4.0);
-    float fineHelix = sin(angle * 27.0 - p.y * 16.0 + cloudB * 10.0 + uTime * 0.12);
-    float filament = pow(max(0.0, 0.5 + 0.5 * helical), 8.0);
-    float fineFilament = pow(max(0.0, 0.5 + 0.5 * fineHelix), 13.0);
-    float ridges = pow(1.0 - abs(2.0 * cloudB - 1.0), 3.0);
-
+    float helixA = sin(angle * 17.0 + p.y * 13.0 + broad * 6.0 - timePhase * 1.5);
+    float helixB = sin(angle * 31.0 - p.y * 21.0 + fine * 5.0 + timePhase * 0.9);
+    float filament = pow(max(0.0, 0.5 + 0.5 * helixA), 8.0);
+    float microFilament = pow(max(0.0, 0.5 + 0.5 * helixB), 13.0);
+    float turbulentCloud = clamp(0.42 + broad * 0.30 + fine * 0.20, 0.02, 0.98);
     float radius = length(p);
-    float boundary = 1.0 - smoothstep(0.52, 1.03, radius);
-    float density = (0.12 + cloudA * 0.32 + cloudB * 0.18
-      + filament * 0.62 + fineFilament * 0.38 + ridges * 0.14) * boundary;
-    density = clamp(density, 0.012, 1.25);
+    float boundary = 1.0 - smoothstep(0.50, 1.02, radius);
+    float density = (0.12 + turbulentCloud * 0.34 + filament * 0.70
+      + microFilament * 0.48) * boundary;
+    density = clamp(density, 0.01, 1.30);
 
-    vec3 abyss = vec3(0.003, 0.012, 0.024);
-    vec3 deepTeal = vec3(0.014, 0.085, 0.13);
-    vec3 plasma = vec3(0.035, 0.38, 0.50);
-    vec3 ice = vec3(0.28, 0.76, 0.88);
-    vec3 champagne = vec3(0.92, 0.56, 0.28);
-    vec3 sampleColor = mix(abyss, deepTeal, clamp(cloudA * 1.25, 0.0, 1.0));
-    sampleColor = mix(sampleColor, plasma, clamp(cloudB * 0.9 + filament * 0.62, 0.0, 1.0));
-    sampleColor = mix(sampleColor, ice, clamp(fineFilament * 0.82, 0.0, 0.72));
-    sampleColor = mix(sampleColor, champagne, clamp(ridges * filament * 0.22 + max(p.y, 0.0) * 0.055, 0.0, 0.30));
+    vec3 abyss = vec3(0.003, 0.010, 0.022);
+    vec3 deepTeal = vec3(0.012, 0.085, 0.13);
+    vec3 plasma = vec3(0.035, 0.36, 0.49);
+    vec3 ice = vec3(0.30, 0.78, 0.92);
+    vec3 champagne = vec3(0.95, 0.57, 0.29);
+    vec3 sampleColor = mix(abyss, deepTeal, turbulentCloud);
+    sampleColor = mix(sampleColor, plasma, clamp(filament * 0.9 + fine * 0.12, 0.0, 1.0));
+    sampleColor = mix(sampleColor, ice, microFilament * 0.88);
+    sampleColor = mix(sampleColor, champagne, filament * microFilament * 0.65);
 
-    // Single-scattering approximation plus self-emission from the hot filaments.
+    // Directional scattering and self-emission make the interior visibly luminous.
     vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
     float phaseAngle = max(0.0, dot(-rayDirection, lightDirection));
-    float phaseLight = 0.35 + 0.65 * pow(phaseAngle, 2.0);
-    float localLight = 0.38 + 0.62 * max(0.0, dot(normalize(p + vec3(0.15, 0.35, 0.10)), lightDirection));
-    vec3 emission = plasma * filament * 1.9 + ice * fineFilament * 2.8 + champagne * ridges * filament * 0.75;
-    vec3 scattered = sampleColor * phaseLight * localLight * 1.75 + emission;
-    float sampleAlpha = 1.0 - exp(-density * stepLength * 1.42);
+    float phaseLight = 0.42 + 0.58 * pow(phaseAngle, 2.0);
+    float localLight = 0.52 + 0.48 * max(0.0, dot(normalize(p + vec3(0.15, 0.35, 0.10)), lightDirection));
+    vec3 emission = plasma * filament * 2.8
+                  + ice * microFilament * 4.2
+                  + champagne * filament * microFilament * 1.15;
+    vec3 scattered = sampleColor * phaseLight * localLight * 2.15 + emission;
+    float sampleAlpha = 1.0 - exp(-density * stepLength * 1.34);
     radiance += transmittance * scattered * sampleAlpha;
     transmittance *= 1.0 - sampleAlpha;
   }
@@ -260,10 +224,10 @@ void main() {
   vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
   float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 42.0);
 
-  vec3 color = radiance * 3.7;
-  color += vec3(0.018, 0.12, 0.18) * rim * 0.72;
-  color += vec3(0.14, 0.46, 0.60) * outerRim * 0.85;
-  color += vec3(0.68, 0.82, 0.82) * specular * 0.32;
+  vec3 color = radiance * 4.25;
+  color += vec3(0.022, 0.14, 0.20) * rim * 0.92;
+  color += vec3(0.18, 0.52, 0.68) * outerRim * 0.95;
+  color += vec3(0.76, 0.88, 0.88) * specular * 0.34;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -721,7 +685,7 @@ export class TesseractWorld {
     this.scene.add(this.dust);
 
     this.controls = new FlyControls(this.camera, canvas);
-    this.controls.movementSpeed = 4.8;
+    this.controls.movementSpeed = 2.8;
     this.controls.rollSpeed = 0.018;
     this.controls.dragToLook = true;
     this.controls.autoForward = false;
