@@ -193,6 +193,47 @@ void main() {
 }`,
     });
     composer.addPass(transitionPass);
+
+    const cinematicGradePass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uStrength: { value: 0 },
+      },
+      vertexShader: `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+      fragmentShader: `uniform sampler2D tDiffuse;
+uniform float uStrength;
+varying vec2 vUv;
+float grainHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+void main() {
+  float strength = clamp(uStrength, 0.0, 1.0);
+  vec2 centered = vUv - 0.5;
+  float radial = dot(centered, centered);
+  vec2 fringe = centered * (0.0010 + radial * 0.0032) * strength;
+  vec3 color;
+  color.r = texture2D(tDiffuse, vUv + fringe).r;
+  color.g = texture2D(tDiffuse, vUv).g;
+  color.b = texture2D(tDiffuse, vUv - fringe).b;
+
+  // Restrained highlight separation and filmic vignette, only on the 4D scene.
+  vec3 shadows = vec3(0.004, 0.012, 0.023);
+  vec3 highlights = vec3(0.016, 0.012, 0.004);
+  float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color += shadows * (1.0 - smoothstep(0.0, 0.55, luminance)) * strength;
+  color += highlights * smoothstep(0.72, 1.65, luminance) * strength;
+  float vignette = 1.0 - smoothstep(0.16, 0.78, radial);
+  color *= 1.0 - (1.0 - vignette) * 0.18 * strength;
+  float grain = grainHash(gl_FragCoord.xy) - 0.5;
+  color += grain * 0.006 * strength;
+  gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+}`,
+    });
+    composer.addPass(cinematicGradePass);
     composer.addPass(new OutputPass());
 
     let yaw = -0.16;
@@ -208,6 +249,7 @@ void main() {
     let nearHorizonState = false;
     let phaseAtLastRender: Phase = 'approach';
     let lastTimeUiSync = 0;
+    let eventTimeDirection = 1;
     let tesseractEntryStart: number | null = null;
     let tesseractEntryActive = false;
 
@@ -364,6 +406,9 @@ void main() {
           tesseractEntryActive = false;
           tesseractEntryStart = null;
           bloom.strength = 0.28;
+          bloom.radius = 0.24;
+          bloom.threshold = 0.92;
+          cinematicGradePass.uniforms.uStrength.value = 0;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
         } else {
@@ -375,7 +420,10 @@ void main() {
           tesseract.controls.enabled = false;
           tesseractEntryStart = elapsed;
           tesseractEntryActive = true;
-          bloom.strength = 0.24;
+          bloom.strength = 0.48;
+          bloom.radius = 0.38;
+          bloom.threshold = 0.74;
+          cinematicGradePass.uniforms.uStrength.value = 1;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
         }
@@ -396,7 +444,7 @@ void main() {
           tesseract.camera.position.set(
             1.05 * parallax,
             1.35 - 1.05 * eased + 0.22 * parallax,
-            38 - 20.5 * eased,
+            38 - 22.2 * eased,
           );
           tesseract.camera.lookAt(0, 0, 0);
           if (entryProgress >= 1) {
@@ -407,8 +455,14 @@ void main() {
           tesseract.controls.update(delta);
         }
         if (timePlayingRef.current) {
-          let nextEventTime = eventTimeRef.current + delta * 0.085;
-          if (nextEventTime > 1) nextEventTime = -1;
+          let nextEventTime = eventTimeRef.current + delta * 0.085 * eventTimeDirection;
+          if (nextEventTime >= 1) {
+            nextEventTime = 1;
+            eventTimeDirection = -1;
+          } else if (nextEventTime <= -1) {
+            nextEventTime = -1;
+            eventTimeDirection = 1;
+          }
           eventTimeRef.current = nextEventTime;
           if (elapsed - lastTimeUiSync > 0.075) {
             lastTimeUiSync = elapsed;
