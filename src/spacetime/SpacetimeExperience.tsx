@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize2, RotateCcw } from 'lucide-react';
+import { Maximize2, Pause, Play, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -15,32 +15,48 @@ type Phase = 'approach' | 'tesseract';
 export default function SpacetimeExperience() {
   const [phase, setPhase] = useState<Phase>('approach');
   const [timeSlice, setTimeSlice] = useState(0);
+  const [eventTime, setEventTime] = useState(0);
+  const [timePlaying, setTimePlaying] = useState(true);
   const [nearHorizon, setNearHorizon] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>(phase);
   const timeSliceRef = useRef(timeSlice);
+  const eventTimeRef = useRef(eventTime);
+  const timePlayingRef = useRef(timePlaying);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
   const restartRef = useRef<(() => void) | null>(null);
 
   phaseRef.current = phase;
   timeSliceRef.current = timeSlice;
+  eventTimeRef.current = eventTime;
+  timePlayingRef.current = timePlaying;
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
     setPhase('tesseract');
+    setEventTime(0);
+    eventTimeRef.current = 0;
+    setTimePlaying(true);
+    timePlayingRef.current = true;
   }, []);
 
   const returnToBlackHole = useCallback(() => {
     phaseRef.current = 'approach';
     setPhase('approach');
+    setTimePlaying(false);
+    timePlayingRef.current = false;
   }, []);
 
   const restartExperience = useCallback(() => {
     phaseRef.current = 'approach';
     setPhase('approach');
     setTimeSlice(0);
+    setEventTime(0);
+    eventTimeRef.current = 0;
+    setTimePlaying(true);
+    timePlayingRef.current = true;
     setNearHorizon(false);
     restartRef.current?.();
   }, []);
@@ -168,6 +184,7 @@ void main() {
     const clock = new THREE.Clock();
     let nearHorizonState = false;
     let phaseAtLastRender: Phase = 'approach';
+    let lastTimeUiSync = 0;
 
     const setDistance = (next: number) => {
       distance = Math.max(4.25, Math.min(62, next));
@@ -316,7 +333,16 @@ void main() {
         uniforms.uFade.value = 0;
       } else {
         tesseract.controls.update(delta);
-        tesseract.update(elapsed, timeSliceRef.current);
+        if (timePlayingRef.current) {
+          let nextEventTime = eventTimeRef.current + delta * 0.085;
+          if (nextEventTime > 1) nextEventTime = -1;
+          eventTimeRef.current = nextEventTime;
+          if (elapsed - lastTimeUiSync > 0.075) {
+            lastTimeUiSync = elapsed;
+            setEventTime(nextEventTime);
+          }
+        }
+        tesseract.update(elapsed, timeSliceRef.current, eventTimeRef.current);
       }
 
       if (transitionStartedAt !== null) {
@@ -373,7 +399,7 @@ void main() {
           <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'THE FOURTH DIMENSION / W-SLICE CORRIDOR'}
+          {phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
@@ -388,7 +414,7 @@ void main() {
         <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
         <p>{phase === 'approach'
           ? 'A distant observer. A field of stars. A black hole bending the light of the universe.'
-          : 'Explore a projected tesseract and move a three-dimensional hypersphere cross-section through the fourth spatial coordinate, w.'}</p>
+          : 'Explore the fourth spatial coordinate W, then move through event time T. Spatial geometry and temporal evolution remain distinct and interactive.'}</p>
       </section>
 
       {phase === 'approach' && (
@@ -399,18 +425,54 @@ void main() {
       )}
 
       {phase === 'tesseract' && (
-        <div className="spacetime-time-control">
-          <div><span>W-COORDINATE / HYPERSPHERE SLICE</span><strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong></div>
-          <input
-            aria-label="Four-dimensional cross-section"
-            type="range"
-            min="-1"
-            max="1"
-            step="0.01"
-            value={timeSlice}
-            onChange={(event) => setTimeSlice(Number(event.target.value))}
-          />
-          <small>MOVE THROUGH THE FOURTH SPATIAL AXIS</small>
+        <div className="spacetime-time-control spacetime-coordinate-panel">
+          <section className="spacetime-coordinate-block">
+            <div>
+              <span>SPACE / W-COORDINATE</span>
+              <strong>{timeSlice >= 0 ? '+' : ''}{timeSlice.toFixed(2)}</strong>
+            </div>
+            <input
+              aria-label="Fourth spatial coordinate W"
+              type="range"
+              min="-1"
+              max="1"
+              step="0.01"
+              value={timeSlice}
+              onChange={(event) => setTimeSlice(Number(event.target.value))}
+            />
+            <small>HYPERSPHERE CROSS-SECTION · r = √(1 − w²)</small>
+          </section>
+          <div className="spacetime-coordinate-divider" />
+          <section className="spacetime-coordinate-block">
+            <div>
+              <span>TIME / EVENT POSITION</span>
+              <strong>{eventTime < 0 ? 'PAST ' : eventTime > 0 ? 'FUTURE +' : 'NOW '}{Math.abs(eventTime).toFixed(2)}</strong>
+            </div>
+            <input
+              aria-label="Temporal event coordinate"
+              type="range"
+              min="-1"
+              max="1"
+              step="0.001"
+              value={eventTime}
+              onChange={(event) => {
+                const nextTime = Number(event.target.value);
+                eventTimeRef.current = nextTime;
+                setEventTime(nextTime);
+                setTimePlaying(false);
+                timePlayingRef.current = false;
+              }}
+            />
+            <div className="spacetime-time-labels"><span>PAST</span><span>PRESENT</span><span>FUTURE</span></div>
+            <button
+              className="spacetime-time-play"
+              onClick={() => setTimePlaying((playing) => !playing)}
+              aria-label={timePlaying ? 'Pause time evolution' : 'Play time evolution'}
+            >
+              {timePlaying ? <Pause size={12} /> : <Play size={12} />}
+              {timePlaying ? 'PAUSE TIME' : 'PLAY TIME'}
+            </button>
+          </section>
         </div>
       )}
 
