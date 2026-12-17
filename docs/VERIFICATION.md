@@ -1,36 +1,52 @@
-# Verification record — spacetime experience draft
+# Verification status
 
-## Verified in GitHub Actions
+## Source candidate
 
-The current draft PR head `0862a8728d094d336ac6e1e67c0c1bc8b062e825` passed the repository CI workflow:
-- Dependency installation.
-- Strict TypeScript checking.
-- Unit tests, including tesseract topology, norm-preserving 4D rotations and finite projection.
-- Production Vite build.
+- **Branch:** `spacetime-experience`
+- **Verified source commit:** `ada3c86da00c53240bf34cc5bde6bcaeb6677d6f`
+- **GitHub Actions:** [CI run 49993994236](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49993994236) — successful.
 
-Run: [GitHub Actions 49558822644](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49558822644)
+The run completed these checks:
 
-## What the tests do not verify
+1. Dependency installation.
+2. GLSL shader-pair syntax validation using `glslangValidator`, including named and inline runtime shader pairs.
+3. TypeScript type checking.
+4. Unit tests for tesseract topology, fixed-W slices, six-plane 4D rotations, projection, and hypersphere cross-section math.
+5. Production Vite build.
 
-- CI does not run the fragment shader on a physical WebGL 2 GPU. Runtime GLSL compilation and image output are not established by TypeScript or Vite build success.
-- No browser screenshot or manual visual review of this branch has been captured yet.
-- No measured FPS, frame-time, VRAM, thermal or long-session results are available for the RTX 3050 laptop.
-- The black-hole shader is a Schwarzschild-inspired approximation, not a full Kerr metric solver or a reproduction of Interstellar's DNGR renderer.
-- The 4D corridor is a 4D hypercube with genuine rotations and a 3D projection; it is not a literal fourth spatial dimension visible to a physical display.
+## Published preview
 
-## Local review
+The GitHub Pages deployment workflow completed successfully for the `gh-pages` branch:
 
-The changes are in the draft PR branch, not `main`:
+- [Pages deployment run 49995082611](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49995082611)
+- [Open the published experience](https://rajarshi-labs.github.io/NEURALVERSE/)
+
+A successful Pages deployment confirms that GitHub published the static artifact. It does not establish browser compatibility or visual correctness on every device.
+
+## What CI does not prove
+
+- `glslangValidator` syntax checks do not replace runtime compilation on every browser/WebGL driver.
+- TypeScript and unit tests do not prove visual correctness of the rendered scene.
+- No universal FPS, frame-time, VRAM, or thermal result can be inferred from CI.
+- The black-hole renderer remains a Schwarzschild-inspired approximation, not a validated Kerr or full general-relativity solver.
+- The 4D scene presents projections and cross-sections of a mathematical model; it is not a literal view of four spatial dimensions.
+
+## Manual release gate
+
+Before describing the experience as production-ready:
+
+1. Open the current candidate in current Chrome and Edge builds with WebGL 2 enabled.
+2. Inspect the black-hole approach, scene transition, tesseract geometry, W-slice, T playback, and camera controls.
+3. Check console output, WebGL context loss/recovery, window resizing, and fullscreen transitions.
+4. Measure frame time, GPU memory behaviour, and thermal stability on the target laptop and at least one lower-performance device.
+5. Repeat the review after any shader, render-resolution, or camera changes.
+
+## Run locally
 
 ```powershell
 git fetch origin
-git checkout spacetime-experience
+git switch spacetime-experience
+git pull origin spacetime-experience
 npm.cmd install
 npm.cmd run dev
 ```
-
-Review the black-hole shader for valid compilation and visible lensing. The opening approach lasts about eight seconds and can be interrupted with drag or scroll. Double-click resets the observer. Scroll toward the horizon and press E to enter the tesseract, manipulate the W-slice, fly through with WASD/mouse, and verify Backspace returns to the black-hole field. Start and pause model training; confirm its epoch stops after pause acknowledgement.
-
-## Release gate
-
-Do not merge into `main` or describe the branch as production-ready until runtime shader compilation and the interactive scene have been inspected on the RTX 3050 laptop and performance/thermal behaviour has been measured.
