@@ -21,6 +21,7 @@ export default function SpacetimeExperience() {
   const [graphicsError, setGraphicsError] = useState(false);
   const [cinematicQuality, setCinematicQuality] = useState(true);
   const [insideVolume, setInsideVolume] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>(phase);
@@ -29,6 +30,7 @@ export default function SpacetimeExperience() {
   const timePlayingRef = useRef(timePlaying);
   const cinematicQualityRef = useRef(cinematicQuality);
   const insideVolumeRef = useRef(insideVolume);
+  const sceneReadyRef = useRef(sceneReady);
   const resizeSceneRef = useRef<(() => void) | null>(null);
   const distanceReadoutRef = useRef<HTMLSpanElement>(null);
   const resolutionReadoutRef = useRef<HTMLSpanElement>(null);
@@ -42,6 +44,7 @@ export default function SpacetimeExperience() {
   timePlayingRef.current = timePlaying;
   cinematicQualityRef.current = cinematicQuality;
   insideVolumeRef.current = insideVolume;
+  sceneReadyRef.current = sceneReady;
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
@@ -52,6 +55,8 @@ export default function SpacetimeExperience() {
     timePlayingRef.current = true;
     setInsideVolume(false);
     insideVolumeRef.current = false;
+    setSceneReady(false);
+    sceneReadyRef.current = false;
   }, []);
 
   const returnToBlackHole = useCallback(() => {
@@ -59,6 +64,8 @@ export default function SpacetimeExperience() {
     setPhase('approach');
     setInsideVolume(false);
     insideVolumeRef.current = false;
+    setSceneReady(false);
+    sceneReadyRef.current = false;
     setTimePlaying(false);
     timePlayingRef.current = false;
   }, []);
@@ -74,6 +81,8 @@ export default function SpacetimeExperience() {
     setNearHorizon(false);
     setInsideVolume(false);
     insideVolumeRef.current = false;
+    setSceneReady(false);
+    sceneReadyRef.current = false;
     restartRef.current?.();
   }, []);
 
@@ -84,6 +93,7 @@ export default function SpacetimeExperience() {
   }, []);
 
   const toggleVolumeView = useCallback(() => {
+    if (!sceneReadyRef.current) return;
     if (insideVolumeRef.current) {
       setInsideVolume(false);
       insideVolumeRef.current = false;
@@ -456,6 +466,8 @@ void main() {
           eventTimeDirection = 1;
           setInsideVolume(false);
           insideVolumeRef.current = false;
+          setSceneReady(false);
+          sceneReadyRef.current = false;
           tesseract.controls.enabled = false;
           tesseractEntryStart = elapsed;
           tesseractEntryActive = true;
@@ -491,6 +503,8 @@ void main() {
           if (entryProgress >= 1) {
             tesseractEntryActive = false;
             tesseract.controls.enabled = true;
+            setSceneReady(true);
+            sceneReadyRef.current = true;
           }
         } else {
           tesseract.controls.update(delta);
@@ -675,7 +689,7 @@ void main() {
               <button
                 className="spacetime-volume-button"
                 onClick={toggleVolumeView}
-                disabled={!insideVolume && Math.abs(timeSlice) >= 0.999}
+                disabled={!sceneReady || (!insideVolume && Math.abs(timeSlice) >= 0.999)}
                 aria-pressed={insideVolume}
                 title="Move into or out of the visible 3D hypersphere cross-section"
               >
