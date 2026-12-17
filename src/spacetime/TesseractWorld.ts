@@ -924,6 +924,11 @@ export class TesseractWorld {
     this.controls.enabled = false;
   }
 
+  cancelCameraTransition() {
+    this.cameraTransition = null;
+    this.controls.enabled = false;
+  }
+
   private updateCameraTransition(elapsed: number) {
     const transition = this.cameraTransition;
     if (!transition) return;
