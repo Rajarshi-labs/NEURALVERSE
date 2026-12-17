@@ -4,14 +4,14 @@
 
 **An interactive real-time exploration of curved spacetime, four-dimensional geometry, and temporal evolution.**
 
-[Live experience](https://rajarshi-labs.github.io/NEURALVERSE/) · [Source branch](https://github.com/Rajarshi-labs/NEURALVERSE/tree/spacetime-experience) · [Development PR](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1)
+[Live experience](https://rajarshi-labs.github.io/NEURALVERSE/) · [Source code](https://github.com/Rajarshi-labs/NEURALVERSE) · [Release history](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1)
 
-[![CI](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml/badge.svg?branch=spacetime-experience)](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml)
+[![CI](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Rajarshi-labs/NEURALVERSE/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 </div>
 
-> **Project status:** Experimental release candidate. The current experience is developed on `spacetime-experience`. The default `main` branch is intentionally preserved as the previous baseline until browser-level review is complete.
+> **Project status:** Experimental release candidate. `main` is the source of truth. Browser-level visual, compatibility, and GPU-performance verification is still required before describing this as production-ready.
 
 ## Overview
 
@@ -69,7 +69,7 @@ Open the [live experience](https://rajarshi-labs.github.io/NEURALVERSE/) in a de
 **Requirements:** Node.js 22.12 or later and npm.
 
 ```powershell
-git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
+git clone https://github.com/Rajarshi-labs/NEURALVERSE.git
 cd NEURALVERSE
 npm.cmd install
 npm.cmd run dev
@@ -133,9 +133,25 @@ scripts/
 
 | Branch | Purpose |
 |---|---|
-| `main` | Preserved baseline; not replaced by the experimental release candidate |
-| `spacetime-experience` | Active source branch for the current experience |
-| `gh-pages` | Generated static website artifact only |
+| `main` | Current source code and default branch |
+| `gh-pages` | Generated static website artifact |
+
+The experimental `spacetime-experience` branch was merged into `main` through [PR #1](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1).
+
+## Publishing
+
+The live site is served from the `gh-pages` branch. To publish the latest `main` source from Windows PowerShell:
+
+```powershell
+git switch main
+git pull origin main
+npm.cmd install
+npm.cmd run build -- --base=/NEURALVERSE/
+New-Item -Path .\dist\.nojekyll -ItemType File -Force
+npx.cmd --yes gh-pages -d dist -b gh-pages --dotfiles
+```
+
+GitHub Pages then publishes the generated files. Keep source code on `main`; do not commit the `dist` directory to the source branch.
 
 ## License
 
