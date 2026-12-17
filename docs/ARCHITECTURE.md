@@ -2,7 +2,7 @@
 
 ## Active application
 
-The current `spacetime-experience` branch mounts one application flow:
+The `main` branch mounts one application flow:
 
 ```text
 src/main.tsx
@@ -14,7 +14,7 @@ src/main.tsx
 
 The active experience has two sequential environments: a black-hole approach scene and a tesseract-based 4D spatial scene. The React controller owns the phase transition, camera state, user controls, render lifecycle, and temporal UI.
 
-The earlier neural-network prototype and training worker are not part of this release source tree. The active runtime does not start an MLP worker or render a neural-network workspace.
+The earlier neural-network prototype and training worker are not part of the current source tree. The active runtime does not start an MLP worker or render a neural-network workspace.
 
 ## Runtime layers
 
