@@ -15,7 +15,7 @@
 
 ## Overview
 
-NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines two connected environments:
+NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines three connected elements:
 
 1. **Black-hole approach** — a real-time, Schwarzschild-inspired rendering of gravitational lensing, a capture shadow, a photon-ring approximation, and a procedural accretion disk.
 2. **Four-dimensional spatial environment** — a tesseract-based scene with six independent 4D rotation planes, perspective projection, and an interactive W-coordinate hypersphere cross-section.
@@ -117,6 +117,8 @@ src/
     SchwarzschildShader.ts
     TesseractWorld.ts
     TesseractWorld.test.ts
+  styles/
+    global.css
 docs/
   ARCHITECTURE.md
   GRAPHICS.md
@@ -126,8 +128,6 @@ docs/
 scripts/
   validate-shaders.mjs
 ```
-
-The earlier neural-network workspace and training modules remain in the source history/tree but are not mounted by the current spacetime application entry point.
 
 ## Branches
 
