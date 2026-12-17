@@ -14,7 +14,7 @@ src/main.tsx
 
 The active experience has two sequential environments: a black-hole approach scene and a tesseract-based 4D spatial scene. The React controller owns the phase transition, camera state, user controls, render lifecycle, and temporal UI.
 
-The current app entry point does **not** mount the earlier neural-network workspace or start its XOR training worker. Legacy files under `src/mode-a`, `src/engine`, and `src/components` are retained from the earlier iteration but are not part of the active runtime.
+The earlier neural-network prototype and training worker are not part of this release source tree. The active runtime does not start an MLP worker or render a neural-network workspace.
 
 ## Runtime layers
 
