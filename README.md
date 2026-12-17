@@ -79,7 +79,7 @@ Open the localhost URL printed by Vite.
 
 ## Rendering and performance
 
-The renderer uses WebGL 2, antialiasing and bounded supersampling. The internal render target is capped at 2400 pixels wide and approximately 2.6 million pixels to limit GPU load on 4GB graphics cards. The 4D scene uses instanced geometry for the tesseract and its temporal echoes, three shader-based light shafts, animated hypersphere surface detail and a restrained bloom pass. Actual frame rate depends on the browser, driver, display resolution and GPU. The project has passed TypeScript, unit-test and production-build checks, but has not been benchmarked across hardware.
+The renderer uses WebGL 2, antialiasing and scene-aware supersampling. The black-hole ray-marching scene stays within a conservative 2.6-megapixel budget because it evaluates 128 integration steps per pixel. The 4D environment offers a **CINEMA UHD** mode that renders internally up to 3840×2160 (8.29 megapixels), respecting the GPU's reported texture, renderbuffer and viewport limits. A Balanced option returns to the conservative budget. The 4D scene uses instanced geometry for the tesseract and its temporal echoes, three shader-based light shafts, animated hypersphere surface detail, procedural nebula, and a restrained bloom pass. Actual frame rate depends on the browser, driver, display resolution and GPU. UHD mode increases GPU work and may reduce frame rate on a 4GB laptop GPU; use Balanced if interaction becomes sluggish. The project has passed TypeScript, unit-test and production-build checks, but has not been benchmarked across hardware.
 
 ## Project structure
 
