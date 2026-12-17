@@ -1,54 +1,58 @@
 # NEURALVERSE
 
-**An immersive, real-time visualization of a fourth spatial dimension and temporal evolution.**
+**An interactive journey through curved spacetime, a fourth spatial coordinate, and time.**
 
-NEURALVERSE is an original browser-based WebGL experience. It combines two related but mathematically distinct ideas in one navigable environment:
+NEURALVERSE is an original browser-based WebGL experience built with React, TypeScript, and Three.js. It brings together two connected—but mathematically distinct—ideas:
 
-- **Spatial W:** an additional spatial coordinate beyond x, y and z.
-- **Time T:** an independent coordinate selecting the state or moment in the evolution of the scene.
+- **Spatial W:** a fourth spatial coordinate beyond X, Y, and Z.
+- **Temporal T:** an independent parameter that selects and animates the state of the spatial geometry.
 
-Together, the visualization explores a four-spatial-dimensional object evolving through time. This is a five-coordinate visualization model (x, y, z, w, t), not a claim that a fifth physical dimension has been experimentally established.
+The result is a visualization of a four-spatial-dimensional object evolving through time: `(x, y, z, w; t)`.
 
-## Journey
+## Experience
 
 ### 1. The black-hole approach
 
-A custom GLSL fragment shader renders a Schwarzschild-inspired black-hole scene:
+A custom GLSL renderer creates a Schwarzschild-inspired black-hole scene with:
 
-- Gravitational light bending using real-time numerical ray integration.
+- Real-time numerical ray integration for gravitational light bending.
 - A dark capture shadow and a narrow photon-ring approximation.
-- A procedural accretion disk with turbulent structure, temperature variation and directional brightness.
-- A generated deep-space starfield and subtle nebular dust.
-- A slow introductory camera move, followed by orbit and approach controls.
+- A procedurally generated accretion disk with turbulent streams, radial temperature variation, and directional brightness.
+- A generated star field and subtle deep-space haze.
+- A slow introductory camera move, mouse orbit, and scroll-to-approach controls.
 
-The renderer is an original scientific-fiction visualization. It is not a reproduction of *Interstellar*, its proprietary DNGR pipeline, or its exact shots. The black-hole field is a visual approximation, not a validated general-relativity solver or a full Kerr black-hole simulation.
+**Scientific scope:** this is a Schwarzschild-inspired visual approximation, not a validated general-relativity solver, a full Kerr rotating-black-hole simulation, or the proprietary DNGR rendering system used for *Interstellar*. The scene is original and does not contain film footage or copied film assets.
 
-### 2. The fourth spatial dimension
+### 2. Explore the fourth spatial dimension
 
-The spatial environment uses the mathematical structure of a tesseract and a hypersphere:
+The spatial environment is built around the geometry of a tesseract and a hypersphere:
 
-- A tesseract with 16 vertices, 32 edges and eight cubic cells.
-- Independent rotations in all six 4D coordinate planes: XY, XZ, XW, YZ, YW and ZW.
-- Perspective projection from four spatial coordinates into a three-dimensional scene.
-- A 3D hypersphere cross-section whose radius follows \`r(w) = sqrt(1 - w*w)\` for a unit 4D hypersphere.
-- A 72-step per-ray volumetric plasma integration, a separate atmospheric halo, procedural light shafts, sparse temporal echoes, dust and a deep-space field.
-- An animated camera dive into the visible 3D hypersphere cross-section, with double-sided volume rendering and a one-click exit to the composed exterior view.
+- A tesseract with **16 vertices, 32 edges, and 8 cubic cells**.
+- Independent rotations in all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW.
+- A perspective projection from four spatial coordinates into the 3D scene.
+- A visible 3D hypersphere cross-section controlled by W.
+- A procedural volumetric plasma field, atmospheric halo, dimensional aperture, temporal echoes, light shafts, nebula, and spatial dust.
+- A camera move that enters the scene, plus an optional camera dive into the visible hypersphere volume.
 
-A screen cannot display a fourth spatial dimension directly. NEURALVERSE represents it through mathematically defined rotations, projections and cross-sections.
+For a unit 4D hypersphere, a fixed-W slice has the 3D radius:
 
-### 3. Time as a separate coordinate
+`r(w) = sqrt(1 - w*w)`
 
-Time is not treated as the W spatial axis. It is an independent event coordinate:
+The scene scales this normalized radius for composition. At either endpoint, the 3D cross-section contracts to a point.
 
-- A visible temporal worldline track surrounds the spatial object.
-- Its cursor marks the selected event-time position.
-- A timeline slider moves through past, present and future states.
-- Play/pause controls animate the time coordinate.
-- Scrubbing T deterministically changes the projected 4D object's orientation and hypersphere state while W independently controls its spatial cross-section.
-- Pausing T freezes the main geometric pose and temporal cursor; slower ambient plasma and background motion continue.
-- A 4.8-second eased camera entrance and a longer eased fade make the transition feel like entering the scene rather than switching views.
+A screen cannot display four spatial dimensions directly. NEURALVERSE visualizes them through defined rotations, projections, and cross-sections; it is not a literal view from a human eye that can perceive a fourth spatial direction.
 
-This is an interactive visualization of a higher-dimensional mathematical model. It does not assert that people can physically access other times or move through a fourth spatial direction.
+### 3. Time is a separate coordinate
+
+T does not replace W. It selects the event state of the same spatial object:
+
+- A worldline and moving cursor show the selected position on the temporal track.
+- The T slider scrubs between past, present, and future states.
+- Play/Pause animates or holds the selected state.
+- The main tesseract orientation and temporal echoes are deterministic functions of T. Pausing T holds the main geometric pose while slower ambient plasma and background effects continue.
+- Playback moves smoothly from past to future and back.
+
+This is an authored temporal visualization—not a physical time-travel mechanism or a claim that other moments can be accessed as places.
 
 ## Controls
 
@@ -56,52 +60,69 @@ This is an interactive visualization of a higher-dimensional mathematical model.
 |---|---|---|
 | Black-hole approach | Drag | Orbit the observer |
 | Black-hole approach | Scroll | Approach or retreat |
-| Black-hole approach | Cross button / E | Enter the higher-dimensional environment when close to the horizon |
-| 4D spatial environment | W slider | Change the hypersphere cross-section |
-| Temporal environment | T slider | Scrub between past, present and future states |
-| Temporal environment | Play/Pause | Animate or freeze the event-time coordinate |
-| Spatial environment | W A S D | Fly through the environment |
-| Spatial environment | V / Enter Volume | Glide into the visible hypersphere cross-section |
-| Spatial environment | C / Center View | Return to the composed exterior camera |
-| Spatial environment | Drag | Look around |
-| Spatial environment | Scroll | Move along the view direction |
+| Black-hole approach | Cross Horizon button / E | Enter the 4D environment when close enough |
+| 4D environment | W slider | Change the spatial hypersphere cross-section |
+| 4D environment | T slider | Scrub the selected event state |
+| 4D environment | Play / Pause | Animate or hold T |
+| 4D environment | W A S D | Fly through the scene |
+| 4D environment | Drag | Look around |
+| 4D environment | Scroll | Move along the view direction |
+| 4D environment | Enter Volume button / V | Glide into the current 3D hypersphere cross-section |
+| 4D environment | Exit Volume / V | Return to the exterior view |
+| 4D environment | Center View / C | Recenter the exterior camera |
+| Either | Backspace | Return to the black-hole scene (from 4D) |
 | Either | R / restart control | Restart the journey |
 | Either | Fullscreen control | Enter or exit fullscreen |
+| 4D environment | MAXIMUM 8K / BALANCED | Change the internal render target |
 
 ## Run locally
 
-Requirements: Node.js 22.12+ and npm.
+Requirements: **Node.js 22.12+** and npm.
 
-\`\`\`powershell
+PowerShell:
+
+```powershell
 git clone -b spacetime-experience https://github.com/Rajarshi-labs/NEURALVERSE.git
 cd NEURALVERSE
 npm.cmd install
 npm.cmd run dev
-\`\`\`
+```
 
 Open the localhost URL printed by Vite.
 
-## Rendering and performance
+To run the checks locally:
 
-The renderer uses WebGL 2, antialiasing and a **MAXIMUM 8K** internal render target (up to 7680×4320 / 33.18 megapixels) in both environments. The preset removes the previous arbitrary pixel budget and supersampling cap; the only limit is the active GPU/browser's maximum texture, renderbuffer and viewport dimensions. A Balanced option remains available. The 4D volume uses a 72-sample per-ray integration with domain-warped plasma filaments, temporal density animation, directional scattering and self-emission. A separately shaded atmospheric halo, high-detail tesseract edges, procedural light shafts, nebula, temporal afterimages, selective bloom and subtle chromatic/filmic finishing complete the 4D composition. The camera has a composed entrance move, an animated hypersphere interior dive and a recenter action. The T timeline scrubs deterministic geometric states and plays smoothly from past to future and back. This is an extremely heavy real-time setting and may exceed GPU memory or cause frame drops on some systems. Actual output resolution is displayed in the interface and may be lower than 8K when the graphics device reports smaller hardware limits. The project has passed GitHub TypeScript, unit-test and production-build checks. These checks do not compile every GLSL shader on a user's specific graphics driver, prove physical correctness of the visual approximation, or certify frame rate. Perform a real browser/GPU review before presenting this as a finished public release.
+```powershell
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+```
 
-## Project structure
+The extra shader validation command, `npm.cmd run validate:shaders`, requires `glslangValidator` from the Khronos GLSL reference compiler. GitHub Actions installs `glslang-tools` and runs this check automatically.
 
-\`\`\`text
-src/
-  App.tsx
-  spacetime/
-    SpacetimeExperience.tsx   Scene lifecycle, camera, controls and temporal UI
-    SchwarzschildShader.ts    Black-hole and accretion-disk shader
-    TesseractWorld.ts         4D geometry, hypersphere and event-time field
-    SpacetimeExperience.css   Immersive overlay and responsive controls
-    TesseractWorld.test.ts    Tesseract topology, rotations and slice tests
-\`\`\`
+## Rendering
 
-## Scope
+The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320** (33.18 megapixels) in both environments. The actual target is limited by the WebGL device's reported texture, renderbuffer, and viewport limits. The live dimensions are shown in the interface.
 
-NEURALVERSE is an original interactive visualization inspired by cinematic depictions of spacetime. It does not use or reproduce movie footage, proprietary film assets, or the exact scenes from any film.
+The 4D volume shader integrates 72 samples per visible ray, with domain-warped cloud density, sparse filaments, directional scattering, and self-emission. The scene also uses an atmospheric halo, procedural light shafts, nebula, temporal echoes, selective bloom, and subtle cinematic grading.
+
+This is an intentionally demanding real-time setting. A high internal render target is not the same as native 8K display output: the final image is limited by the monitor's physical resolution. Large render targets can exhaust browser/GPU memory or reduce frame rate; use **BALANCED** if the browser becomes unstable.
+
+## Validation and release status
+
+GitHub Actions checks:
+
+1. GLSL shader-pair compilation with `glslangValidator`.
+2. TypeScript typecheck.
+3. Unit tests for tesseract topology, 4D rotations, projection, and hypersphere slices.
+4. Production Vite build.
+
+These checks validate source, geometry math, shader syntax under the validator, and the production bundle. They do **not** certify the visual output or performance on every browser/GPU driver, nor do they prove the artistic approximations are physically exact. A final real-browser review is required before describing the experience as production-ready.
+
+## Scientific scope
+
+See [docs/SCIENTIFIC_SCOPE.md](docs/SCIENTIFIC_SCOPE.md) for the coordinate model, mathematical assumptions, projection method, black-hole limitations, and recommended presentation settings.
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](LICENSE).
