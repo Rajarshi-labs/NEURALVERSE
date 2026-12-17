@@ -667,3 +667,35 @@
   .spacetime-navigation { justify-content: center; gap: 7px; }
   .spacetime-navigation button { margin-left: 2px; padding: 7px 8px; font-size: 6px; }
 }
+
+
+/* The volume-entry action is the primary spatial exploration affordance. */
+.spacetime-navigation .spacetime-volume-button {
+  border-color: rgba(123, 190, 202, .48);
+  color: #bfe2e4;
+  background: linear-gradient(110deg, rgba(50, 121, 139, .18), rgba(9, 20, 29, .38));
+}
+.spacetime-navigation .spacetime-volume-button:hover:not(:disabled) {
+  border-color: rgba(170, 226, 229, .9);
+  color: #f1fbf7;
+  background: rgba(66, 151, 166, .23);
+  box-shadow: 0 0 22px rgba(65, 155, 173, .12);
+}
+.spacetime-navigation .spacetime-volume-button[aria-pressed="true"] {
+  border-color: rgba(212, 174, 125, .62);
+  color: #ecd0a5;
+  background: rgba(153, 105, 55, .16);
+}
+.spacetime-navigation button:disabled {
+  opacity: .34;
+  cursor: not-allowed;
+  filter: saturate(.35);
+}
+.spacetime-navigation button:focus-visible,
+.spacetime-time-play:focus-visible,
+.spacetime-quality-button:focus-visible,
+.spacetime-icon-button:focus-visible,
+.spacetime-wordmark:focus-visible {
+  outline: 2px solid rgba(174, 218, 222, .8);
+  outline-offset: 3px;
+}
