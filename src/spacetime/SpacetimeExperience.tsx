@@ -420,9 +420,11 @@ void main() {
           tesseract.controls.enabled = false;
           tesseractEntryStart = elapsed;
           tesseractEntryActive = true;
-          bloom.strength = 0.48;
-          bloom.radius = 0.38;
-          bloom.threshold = 0.74;
+          // Keep emissive filaments bright, but prevent large soft highlights
+          // from blooming into a featureless white sphere.
+          bloom.strength = 0.27;
+          bloom.radius = 0.24;
+          bloom.threshold = 0.88;
           cinematicGradePass.uniforms.uStrength.value = 1;
           renderPass.scene = tesseract.scene;
           renderPass.camera = tesseract.camera;
