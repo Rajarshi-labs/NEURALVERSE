@@ -11,8 +11,6 @@
 
 </div>
 
-> **Project status:** Experimental release candidate. `main` is the source of truth. Browser-level visual, compatibility, and GPU-performance verification is still required before describing this as production-ready.
-
 ## Overview
 
 NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines three connected elements:
