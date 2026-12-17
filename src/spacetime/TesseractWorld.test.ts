@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   makeCubeEdges,
+  makeCubeVertices,
   makeHypercubeCells,
   makeHypercubeEdges,
   makeHypercubeVertices,
