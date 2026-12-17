@@ -56,7 +56,7 @@ function extractInlineShaders(file) {
     fragment: fragments[index],
     version: 100,
     preamble: threeVertexPreamble,
-    fragmentPreamble: 'precision highp float;\\n',
+    fragmentPreamble: 'precision highp float;\n',
   }));
 }
 
