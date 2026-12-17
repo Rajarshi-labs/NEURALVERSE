@@ -3,8 +3,8 @@
 ## Source candidate
 
 - **Branch:** `spacetime-experience`
-- **Verified source commit:** `ada3c86da00c53240bf34cc5bde6bcaeb6677d6f`
-- **GitHub Actions:** [CI run 49993994236](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49993994236) — successful.
+- **Verified source commit:** `44b1185603623b94b0caca2534760f412881585a`
+- **GitHub Actions:** [CI run 49996145373](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49996145373) — successful.
 
 The run completed these checks:
 
@@ -16,10 +16,13 @@ The run completed these checks:
 
 ## Published preview
 
-The GitHub Pages deployment workflow completed successfully for the `gh-pages` branch:
+The GitHub Pages deployment completed successfully after the publishing branch was cleaned:
 
-- [Pages deployment run 49995082611](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49995082611)
+- **Published commit:** `cced440bfb0170e4383103208d643285ef040a1c`
+- [Pages deployment run 49996222217](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49996222217) — successful.
 - [Open the published experience](https://rajarshi-labs.github.io/NEURALVERSE/)
+
+The `gh-pages` branch contains only the static site entry point, favicon, runtime CSS/JavaScript assets, and `.nojekyll`. Source-only files and the old source map were removed.
 
 A successful Pages deployment confirms that GitHub published the static artifact. It does not establish browser compatibility or visual correctness on every device.
 
