@@ -1,48 +1,56 @@
-# Architecture — spacetime experience
+# Architecture
 
-## Product boundary
+## Active application
 
-The `spacetime-experience` branch changes Mode A from a network-diagram renderer to one immersive experience with two sequential environments:
+The current `spacetime-experience` branch mounts one application flow:
 
-1. **Black-hole approach:** a GLSL 3.0 full-screen ray-integration scene.
-2. **Tesseract corridor:** a Three.js scene generated from a four-dimensional hypercube and a sequence of W-coordinate slices.
+```text
+src/main.tsx
+  └── src/App.tsx
+        └── src/spacetime/SpacetimeExperience.tsx
+              ├── SchwarzschildShader.ts
+              └── TesseractWorld.ts
+```
 
-Mode B remains independent and is not coupled to either spacetime environment.
+The active experience has two sequential environments: a black-hole approach scene and a tesseract-based 4D spatial scene. The React controller owns the phase transition, camera state, user controls, render lifecycle, and temporal UI.
+
+The current app entry point does **not** mount the earlier neural-network workspace or start its XOR training worker. Legacy files under `src/mode-a`, `src/engine`, and `src/components` are retained from the earlier iteration but are not part of the active runtime.
 
 ## Runtime layers
 
-1. **Application shell:** React routes, browser fullscreen handling and experience entry point.
-2. **Experience controller:** `SpacetimeExperience.tsx` owns the worker, scene lifecycle, UI controls, observer controls and phase switching.
-3. **Black-hole renderer:** `SchwarzschildShader.ts` contains the vertex and fragment shaders. The fragment shader integrates a ray path and shades the sky, capture region and accretion-disk intersection.
-4. **4D geometry renderer:** `TesseractWorld.ts` creates the hypercube, performs 4D plane rotations, projects into 3D and updates the temporal corridor.
-5. **Learning compute:** the XOR MLP runs in a dedicated worker. It is independent of the graphics renderer.
+1. **Application shell:** `main.tsx` mounts the React application; `App.tsx` selects the spacetime experience.
+2. **Experience controller:** `SpacetimeExperience.tsx` owns the scene lifecycle, camera, controls, phase switching, W slider, T timeline, and rendering presets.
+3. **Black-hole renderer:** `SchwarzschildShader.ts` contains the GLSL vertex and fragment shaders for the observer ray, gravitational-lensing approximation, capture region, procedural sky, and accretion-disk shading.
+4. **4D geometry renderer:** `TesseractWorld.ts` defines the four-dimensional hypercube, six plane rotations, perspective projection, W-coordinate cross-sections, and temporal geometry.
+5. **Post-processing:** Three.js passes provide the final compositing and restrained glow treatment.
 
 ## Black-hole ray path
 
-The camera begins with a short, interruptible approach sequence. The camera origin and ray direction are derived from the observer yaw, pitch and distance. Pointer drag or scroll takes control immediately. The fragment shader first estimates the ray impact parameter. Rays outside the strong-lensing region return the procedural sky directly; the remaining rays are numerically advanced through a Schwarzschild-inspired central-force approximation, detect capture near the horizon, test for an accretion-disk plane crossing, and shade the first visible result. A brief full-screen fade masks the scene switch between the black-hole field and the tesseract corridor.
+The camera begins with a short, interruptible approach sequence. Observer yaw, pitch, and distance define the camera ray. Pointer drag or scroll can take control during the approach.
 
-The renderer provides an educational visual approximation. It does not implement a full general-relativistic Kerr geodesic solver, spin parameter, polarisation transport, full radiative transfer or the DNGR renderer used for the film.
+The fragment shader estimates the ray impact parameter. Rays outside the strong-lensing region can return the procedural sky directly; other rays are advanced through a Schwarzschild-inspired central-force approximation. The shader then evaluates capture, accretion-disk intersection, and lensed sky contributions.
+
+This is an educational visual approximation. It does not implement a complete Kerr geodesic solver, spin parameter, polarisation transport, full radiative transfer, or the DNGR renderer used for the film.
 
 ## Tesseract geometry
 
-The hypercube is defined by all 16 sign combinations of four coordinates. Edges are pairs of vertices that differ in exactly one bit, giving 32 edges.
+A tesseract is represented by the 16 sign combinations of four coordinates. Its combinatorial structure contains 32 edges and eight cubic three-dimensional cells.
 
-The transformation applies six plane rotations:
-- XY, YZ, XZ — rotations within the three displayed spatial coordinates.
-- XW, YW, ZW — rotations involving the fourth coordinate.
+The implementation applies rotations in all six coordinate planes:
 
-The rotated 4D point is perspective-projected into 3D. For the corridor, 19 W values are sampled. Each sample generates an eight-vertex cube with 12 edges and six faces. Translucent faces and fibres between matching vertices provide continuity between slices. The slider controls which W-slice is emphasised.
+- XY, XZ, and YZ — rotations among the displayed spatial coordinates.
+- XW, YW, and ZW — rotations involving the fourth spatial coordinate.
 
-## Learning bridge
+The transformed 4D points are perspective-projected into the 3D scene. A W-coordinate control changes the emphasized cross-section. The hypersphere field uses a normalized unit-radius slice relation:
 
-The worker emits model snapshots with activations, gradients, loss, accuracy and epoch. The experience derives bounded scalar values from the measured activation and gradient magnitudes and uses them to modulate shader brightness and four-dimensional rotation parameters.
+`r(w) = sqrt(1 - w*w)`
 
-The model does not generate the gravitational field or the 4D topology. The graphics engine does not perform training. These are separate systems connected by a narrow, explicit data bridge.
+The separate T parameter selects and animates deterministic states of the spatial geometry. It does not replace W.
 
 ## Lifecycle and performance
 
-- The renderer, shader materials, geometries, composer, controls, observers, event listeners and animation frame are disposed on unmount.
-- The black-hole scene uses a capped internal render resolution because ray integration is evaluated per fragment.
-- Tesseract edges, vertices, panels and temporal fibres use instanced or buffered geometry.
-- The training worker remains off the UI thread.
-- Physical-GPU performance is not inferred from CI success; frame time and thermal behaviour require device testing.
+- Renderer resources, shader materials, geometries, post-processing passes, controls, event listeners, observers, and animation frames must be disposed when the experience unmounts.
+- The black-hole environment uses a bounded internal render resolution because ray integration is evaluated per fragment.
+- Repeated tesseract structures use buffered or instanced geometry where appropriate.
+- The maximum render preset is limited by actual WebGL device capabilities.
+- Browser/GPU performance is not inferred from CI success; frame time, memory use, and thermal behaviour require device testing.
