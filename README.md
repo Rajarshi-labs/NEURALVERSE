@@ -44,6 +44,7 @@ Time is not treated as the W spatial axis. It is an independent event coordinate
 - A timeline slider moves through past, present and future states.
 - Play/pause controls animate the time coordinate.
 - Scrubbing T changes the projected 4D object's state and the hypersphere's temporal shader pattern while W independently controls the spatial cross-section.
+- A 4.8-second eased camera entrance and a longer eased fade make the transition feel like entering the scene rather than switching views.
 
 This is an interactive visualization of a higher-dimensional mathematical model. It does not assert that people can physically access other times or move through a fourth spatial direction.
 
@@ -78,7 +79,7 @@ Open the localhost URL printed by Vite.
 
 ## Rendering and performance
 
-The renderer uses WebGL 2, antialiasing and bounded supersampling. The internal render target is capped at 2400 pixels wide and approximately 2.6 million pixels to limit GPU load on 4GB graphics cards. Actual frame rate depends on the browser, driver, display resolution and GPU. The project has passed TypeScript, unit-test and production-build checks, but has not been benchmarked across hardware.
+The renderer uses WebGL 2, antialiasing and bounded supersampling. The internal render target is capped at 2400 pixels wide and approximately 2.6 million pixels to limit GPU load on 4GB graphics cards. The 4D scene uses instanced geometry for the tesseract and its temporal echoes, three shader-based light shafts, animated hypersphere surface detail and a restrained bloom pass. Actual frame rate depends on the browser, driver, display resolution and GPU. The project has passed TypeScript, unit-test and production-build checks, but has not been benchmarked across hardware.
 
 ## Project structure
 
