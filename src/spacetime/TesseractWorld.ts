@@ -132,6 +132,19 @@ function cellVertexIndices(fixedAxis: number, fixedSign: number): number[] {
   });
 }
 
+export function makeHypercubeCells(): number[][] {
+  return Array.from({ length: 8 }, (_, index) => {
+    const fixedAxis = Math.floor(index / 2);
+    const fixedSign = index % 2 === 0 ? -1 : 1;
+    return cellVertexIndices(fixedAxis, fixedSign);
+  });
+}
+
+export function hypersphereSliceRadius(normalizedW: number): number {
+  const w = THREE.MathUtils.clamp(normalizedW, -1, 1);
+  return Math.sqrt(Math.max(0, 1 - w * w));
+}
+
 const sphereVertexShader = \`
 varying vec3 vLocalPosition;
 varying vec3 vViewNormal;
@@ -468,7 +481,7 @@ export class TesseractWorld {
     });
 
     const normalizedW = THREE.MathUtils.clamp(timeSlice, -1, 1);
-    const sliceRadius = 4.15 * Math.sqrt(Math.max(0, 1 - normalizedW * normalizedW));
+    const sliceRadius = 4.15 * hypersphereSliceRadius(normalizedW);
     this.hypersphere.scale.setScalar(sliceRadius);
     this.hypersphereWire.scale.setScalar(sliceRadius * 1.003);
     this.hypersphereUniforms.uTime.value = elapsed;
