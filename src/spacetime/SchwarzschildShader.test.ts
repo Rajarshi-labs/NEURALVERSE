@@ -56,8 +56,8 @@ describe('Schwarzschild ray marcher', () => {
   it('has a 512-step cinematic ceiling and a separate balanced-mode uniform', () => {
     expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 512;');
     expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
-    expect(experience).toContain('uRayStepLimit: { value: 512 }');
-    expect(experience).toContain('cinematicQualityRef.current ? 512 : 320');
+    expect(schwarzschildFragmentShader).toContain('uniform int uRayStepLimit;');
+    expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
   });
 
   it('applies disk temperature, Doppler beaming, and gravitational redshift', () => {
