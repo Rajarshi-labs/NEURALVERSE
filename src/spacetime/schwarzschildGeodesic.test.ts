@@ -6,6 +6,7 @@ import {
   SCHWARZSCHILD_PHOTON_SPHERE_M,
   integrateSchwarzschildOrbit,
   schwarzschildInitialInverseRadiusDerivative,
+  schwarzschildLocalPhotonDirection,
   schwarzschildOrbitAcceleration,
 } from './schwarzschildGeodesic';
 
@@ -34,6 +35,16 @@ describe('Schwarzschild geodesic reference math', () => {
     const derivative = schwarzschildInitialInverseRadiusDerivative(6.5, 1 / 46);
     expect(Number.isFinite(derivative)).toBe(true);
     expect(derivative).toBeGreaterThan(0);
+  });
+
+  it('reconstructs a unit local photon direction from geodesic components', () => {
+    const impact = 6.5;
+    const inverseRadius = 1 / 8;
+    const derivative = schwarzschildInitialInverseRadiusDerivative(impact, inverseRadius);
+    const direction = schwarzschildLocalPhotonDirection(impact, inverseRadius, derivative);
+    expect(Math.hypot(direction.radial, direction.tangential)).toBeCloseTo(1, 12);
+    expect(direction.radial).toBeLessThan(0);
+    expect(direction.tangential).toBeGreaterThan(0);
   });
 
   it('rejects invalid impact parameters and integration steps', () => {
