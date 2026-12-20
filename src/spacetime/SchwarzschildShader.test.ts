@@ -1,44 +1,75 @@
 import { describe, expect, it } from 'vitest';
 import { schwarzschildFragmentShader } from './SchwarzschildShader';
+import {
+  SCHWARZSCHILD_CRITICAL_IMPACT_M,
+  SCHWARZSCHILD_EVENT_HORIZON_M,
+  SCHWARZSCHILD_ISCO_M,
+  SCHWARZSCHILD_PHOTON_SPHERE_M,
+  integrateSchwarzschildOrbit,
+  schwarzschildInitialInverseRadiusDerivative,
+  schwarzschildOrbitAcceleration,
+} from './schwarzschildGeodesic';
 
 describe('Schwarzschild ray marcher', () => {
-  it('keeps a fixed upper bound on ray integration iterations', () => {
-    expect(schwarzschildFragmentShader).toMatch(/const int RAY_STEPS = 128;/);
-    expect(schwarzschildFragmentShader).toMatch(/stepIndex < RAY_STEPS/);
-  });
-
-  it('computes the central-force angular-momentum invariant once per ray', () => {
+  it('traces one backward ray per rendered fragment', () => {
     expect(schwarzschildFragmentShader).toContain(
-      'vec3 angularMomentum = cross(rayOrigin, direction);',
+      'One independently traced backward ray per output fragment / screen pixel.',
     );
     expect(schwarzschildFragmentShader).toContain(
-      'float gravityStrength = -3.0 * uMass * dot(angularMomentum, angularMomentum);',
-    );
-    expect(schwarzschildFragmentShader).not.toContain(
-      'cross(position, direction)',
+      'float pixelFootprint = max(fwidth(impactParameter / uMass), 0.004);',
     );
   });
 
-  it('uses a cheaper midpoint integration in the weak field', () => {
-    expect(schwarzschildFragmentShader).toContain('if (radius > 8.0 * uMass)');
-    expect(schwarzschildFragmentShader).toContain(
-      'vec3 midpointAcceleration = gravitationalAcceleration(midpointPosition, gravityStrength);',
-    );
+  it('uses the Schwarzschild horizon, photon sphere, ISCO, and critical shadow impact parameter', () => {
+    expect(schwarzschildFragmentShader).toContain('const float EVENT_HORIZON = 2.0;');
+    expect(schwarzschildFragmentShader).toContain('const float PHOTON_SPHERE = 3.0;');
+    expect(schwarzschildFragmentShader).toContain('const float INNER_DISK = 6.0;');
+    expect(schwarzschildFragmentShader).toContain('const float CRITICAL_IMPACT = 5.196152423;');
+    expect(SCHWARZSCHILD_EVENT_HORIZON_M).toBe(2);
+    expect(SCHWARZSCHILD_PHOTON_SPHERE_M).toBe(3);
+    expect(SCHWARZSCHILD_ISCO_M).toBe(6);
+    expect(SCHWARZSCHILD_CRITICAL_IMPACT_M).toBeCloseTo(3 * Math.sqrt(3), 12);
   });
 
-  it('retains the four-stage integration in the strong field', () => {
+  it('integrates the Schwarzschild null-geodesic orbit equation', () => {
     expect(schwarzschildFragmentShader).toContain(
-      'nextPosition = position + (stepLength / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);',
+      'return vec2(state.y, 3.0 * state.x * state.x - state.x);',
     );
-    expect(schwarzschildFragmentShader).toContain(
-      'nextDirection = normalize(direction + (stepLength / 6.0) * (k1d + 2.0 * k2d + 2.0 * k3d + k4d));',
-    );
+    expect(schwarzschildOrbitAcceleration(1 / 3)).toBeCloseTo(0, 12);
   });
 
-  it('does not calculate an unused photon glow inside the ray loop', () => {
-    expect(schwarzschildFragmentShader).not.toContain('photonGlow');
+  it('preserves the circular photon-sphere solution under RK4 integration', () => {
+    let state = { inverseRadius: 1 / 3, derivative: 0 };
+    for (let index = 0; index < 512; index += 1) {
+      state = integrateSchwarzschildOrbit(state, 0.02);
+    }
+    expect(state.inverseRadius).toBeCloseTo(1 / 3, 11);
+    expect(state.derivative).toBeCloseTo(0, 11);
+  });
+
+  it('initializes inward null rays with a real, non-negative radial derivative', () => {
+    const inverseRadius = 1 / 46;
+    expect(schwarzschildInitialInverseRadiusDerivative(6.5, inverseRadius)).toBeGreaterThan(0);
+    expect(schwarzschildInitialInverseRadiusDerivative(5.0, inverseRadius)).toBeGreaterThan(0);
+  });
+
+  it('has a 512-step cinematic ceiling and a separate balanced-mode uniform', () => {
+    expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 512;');
+    expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
+    expect(experience).toContain('uRayStepLimit: { value: 512 }');
+    expect(experience).toContain('cinematicQualityRef.current ? 512 : 320');
+  });
+
+  it('applies disk temperature, Doppler beaming, and gravitational redshift', () => {
+    expect(schwarzschildFragmentShader).toContain('float gravitationalFactor = sqrt');
+    expect(schwarzschildFragmentShader).toContain('float dopplerFactor = 1.0 /');
+    expect(schwarzschildFragmentShader).toContain('float relativisticBrightness = pow(energyShift, 4.0);');
+    expect(schwarzschildFragmentShader).toContain('blackbodyDiskColor(localTemperature * energyShift)');
+  });
+
+  it('does not add any emitted colour to a captured horizon ray', () => {
     expect(schwarzschildFragmentShader).toContain(
-      'float coronaGlow = exp(-pow(closestCoronaDistance / 1.65, 2.0));',
+      'color = vec3(0.000008, 0.000012, 0.000022);',
     );
   });
 });
