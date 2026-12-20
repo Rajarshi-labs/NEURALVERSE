@@ -50,7 +50,13 @@ The scene scales that normalized radius for composition. At the two limiting W p
 
 ## Black-hole scene
 
-The black-hole scene uses a custom real-time GLSL ray-integration approximation inspired by Schwarzschild light bending, photon-sphere behavior and an accretion disk. It is not a validated general-relativity solver, a full Kerr rotating black-hole simulation, or the proprietary DNGR pipeline used for *Interstellar*. The visual output should be described as Schwarzschild-inspired rather than physically exact.
+The black-hole scene traces one backward light ray for each output pixel and integrates the Schwarzschild null-geodesic orbit equation in the ray's orbital plane:
+
+`d²U/dφ² + U = 3U²`, where `U = M/r`.
+
+The non-spinning model uses the event horizon at `2M`, photon sphere at `3M`, thin-disk inner edge at the Schwarzschild ISCO at `6M`, and critical shadow impact parameter `3√3 M`. Disk shading uses a normalized thin-disk temperature profile and approximate Doppler and gravitational-redshift factors. These choices follow the research report's Sections 2.4, 6.2, 6.5, and 7.1–7.4.
+
+The scene remains a real-time educational visualization. It does not solve Kerr geodesics, frame dragging, GRMHD plasma dynamics, full frequency-dependent radiative transfer, or the infinite hierarchy of photon subrings. It is not the proprietary DNGR pipeline used for *Interstellar*.
 
 ## Rendering
 
