@@ -101,11 +101,9 @@ vec3 skyColor(vec3 direction) {
   return sky;
 }
 
-vec3 gravitationalAcceleration(vec3 position, vec3 direction) {
+vec3 gravitationalAcceleration(vec3 position, float gravityStrength) {
   float radiusSquared = max(dot(position, position), 1e-5);
-  vec3 angularMomentum = cross(position, direction);
-  float angularMomentumSquared = dot(angularMomentum, angularMomentum);
-  vec3 acceleration = -3.0 * uMass * angularMomentumSquared * position /
+  vec3 acceleration = gravityStrength * position /
     max(radiusSquared * radiusSquared * sqrt(radiusSquared), 1e-5);
   float magnitude = length(acceleration);
   return magnitude > 1.25 ? acceleration * (1.25 / magnitude) : acceleration;
@@ -168,9 +166,12 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
 
   vec3 position = rayOrigin;
   vec3 direction = normalize(initialDirection);
+  // Angular momentum is conserved in this central-force model. Compute it
+  // once per ray instead of rebuilding the cross product at every RK stage.
+  vec3 angularMomentum = cross(rayOrigin, direction);
+  float gravityStrength = -3.0 * uMass * dot(angularMomentum, angularMomentum);
   float closestApproach = 1e5;
-  float photonGlow = 0.0;
-  float coronaGlow = 0.0;
+  float closestCoronaDistance = 1e5;
   vec3 diskLight = vec3(0.0);
   float diskHits = 0.0;
   bool captured = false;
@@ -178,8 +179,7 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
   for (int stepIndex = 0; stepIndex < RAY_STEPS; stepIndex++) {
     float radius = length(position);
     closestApproach = min(closestApproach, radius);
-    photonGlow = max(photonGlow, exp(-pow((radius - PHOTON_SPHERE * uMass) / 0.56, 2.0)));
-    coronaGlow = max(coronaGlow, exp(-pow((radius - 4.5 * uMass) / 1.65, 2.0)));
+    closestCoronaDistance = min(closestCoronaDistance, abs(radius - 4.5 * uMass));
 
     if (radius <= EVENT_HORIZON * uMass * 1.012) {
       captured = true;
@@ -187,25 +187,39 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
     }
     if (radius > 64.0 && stepIndex > 12) break;
 
-    float nearField = 1.0 - smoothstep(3.1, 14.0, radius);
-    float stepLength = mix(0.40, 0.115, nearField);
-    vec3 k1p = direction;
-    vec3 k1d = gravitationalAcceleration(position, direction);
-    vec3 direction2 = normalize(direction + k1d * (stepLength * 0.5));
-    vec3 position2 = position + k1p * (stepLength * 0.5);
-    vec3 k2p = direction2;
-    vec3 k2d = gravitationalAcceleration(position2, direction2);
-    vec3 direction3 = normalize(direction + k2d * (stepLength * 0.5));
-    vec3 position3 = position + k2p * (stepLength * 0.5);
-    vec3 k3p = direction3;
-    vec3 k3d = gravitationalAcceleration(position3, direction3);
-    vec3 direction4 = normalize(direction + k3d * stepLength);
-    vec3 position4 = position + k3p * stepLength;
-    vec3 k4p = direction4;
-    vec3 k4d = gravitationalAcceleration(position4, direction4);
+    float nearField = 1.0 - smoothstep(3.1 * uMass, 14.0 * uMass, radius);
+    float stepLength = mix(0.40, 0.105, nearField);
+    vec3 k1d = gravitationalAcceleration(position, gravityStrength);
+    vec3 nextPosition;
+    vec3 nextDirection;
 
-    vec3 nextPosition = position + (stepLength / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
-    vec3 nextDirection = normalize(direction + (stepLength / 6.0) * (k1d + 2.0 * k2d + 2.0 * k3d + k4d));
+    if (radius > 8.0 * uMass) {
+      // Weak-field rays need fewer force evaluations. A midpoint step is
+      // sufficient here; the more expensive four-stage integrator is kept
+      // for the strong-field region around the photon sphere.
+      vec3 midpointPosition = position + direction * (stepLength * 0.5);
+      vec3 midpointDirection = normalize(direction + k1d * (stepLength * 0.5));
+      vec3 midpointAcceleration = gravitationalAcceleration(midpointPosition, gravityStrength);
+      nextPosition = position + midpointDirection * stepLength;
+      nextDirection = normalize(direction + midpointAcceleration * stepLength);
+    } else {
+      vec3 k1p = direction;
+      vec3 direction2 = normalize(direction + k1d * (stepLength * 0.5));
+      vec3 position2 = position + k1p * (stepLength * 0.5);
+      vec3 k2p = direction2;
+      vec3 k2d = gravitationalAcceleration(position2, gravityStrength);
+      vec3 direction3 = normalize(direction + k2d * (stepLength * 0.5));
+      vec3 position3 = position + k2p * (stepLength * 0.5);
+      vec3 k3p = direction3;
+      vec3 k3d = gravitationalAcceleration(position3, gravityStrength);
+      vec3 direction4 = normalize(direction + k3d * stepLength);
+      vec3 position4 = position + k3p * stepLength;
+      vec3 k4p = direction4;
+      vec3 k4d = gravitationalAcceleration(position4, gravityStrength);
+
+      nextPosition = position + (stepLength / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
+      nextDirection = normalize(direction + (stepLength / 6.0) * (k1d + 2.0 * k2d + 2.0 * k3d + k4d));
+    }
 
     if (position.y * nextPosition.y < 0.0) {
       float crossingT = position.y / (position.y - nextPosition.y);
@@ -213,7 +227,8 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
       float diskRadius = length(crossing.xz);
       if (diskRadius > INNER_DISK && diskRadius < OUTER_DISK) {
         float layerWeight = diskHits < 0.5 ? 1.0 : 0.62;
-        diskLight += diskEmission(crossing, direction) * layerWeight;
+        vec3 crossingDirection = normalize(mix(direction, nextDirection, crossingT));
+        diskLight += diskEmission(crossing, crossingDirection) * layerWeight;
         diskHits += 1.0;
       }
     }
@@ -226,6 +241,7 @@ vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
   vec3 color = captured ? background * 0.012 : background;
   color += diskLight * (captured ? 1.0 : 0.92);
 
+  float coronaGlow = exp(-pow(closestCoronaDistance / 1.65, 2.0));
   float photonShell = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.145, 2.0));
   float photonHalo = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.48, 2.0));
   float innerLens = exp(-pow((closestApproach - 3.42 * uMass) / 0.62, 2.0));
