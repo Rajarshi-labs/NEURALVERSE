@@ -6,11 +6,15 @@ The black-hole environment uses Three.js `WebGLRenderer` with a GLSL 3.0 full-sc
 
 The shader includes:
 
-- Bounded numerical path integration.
+- A bounded 128-iteration ray trace with a smoothly varying integration step.
+- A cached angular-momentum invariant for the central-force approximation.
+- A midpoint integrator in the weak field and a four-stage integrator near the strong-field region.
 - A capture threshold near the approximate event horizon.
-- Accretion-disk intersection and procedural emission.
-- A photon-sphere glow approximation.
+- Accretion-disk intersection, interpolated crossing direction, and procedural emission.
+- Photon-ring and corona falloff derived from the closest approach to their target radii.
 - Procedural starfield and nebula background.
+
+The adaptive integration reduces repeated force evaluations on weak-field rays while retaining the higher-cost path integration around the photon sphere. It is a rendering optimization, not a claim that the shader is an exact null-geodesic solver.
 
 The output is a real-time visual approximation. It is not a full general-relativity solver, Kerr model, physically complete accretion-disk simulation, or a reproduction of the film's DNGR renderer.
 
