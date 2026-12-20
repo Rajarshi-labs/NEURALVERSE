@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { schwarzschildFragmentShader, schwarzschildVertexShader } from './SchwarzschildShader';
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
+import { calculateRenderSize } from './renderResolution';
 
 type Phase = 'approach' | 'tesseract';
 
@@ -338,24 +339,19 @@ void main() {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
       const useCinematicTarget = cinematicQualityRef.current;
-      // MAXIMUM mode targets 8K UHD in both environments. No arbitrary pixel
-      // budget or supersampling ceiling is applied; only hard WebGL texture and
-      // renderbuffer limits reported by the active GPU can reduce the target.
-      const maxWidth = Math.min(useCinematicTarget ? 7680 : 2400, maxGpuDimension);
-      const maxHeight = Math.min(useCinematicTarget ? 4320 : 1600, maxGpuDimension);
-      const scaleCeiling = useCinematicTarget ? 8.0 : 1.2;
-      const renderScale = Math.min(
-        scaleCeiling,
-        maxWidth / width,
-        maxHeight / height,
+      // Render in drawing-buffer pixels, with the 8K target capped by the
+      // dimensions supported by the active GPU.
+      const renderSize = calculateRenderSize(
+        width,
+        height,
+        maxGpuDimension,
+        useCinematicTarget ? 'cinematic' : 'balanced',
       );
-      const renderWidth = Math.max(1, Math.floor(width * renderScale));
-      const renderHeight = Math.max(1, Math.floor(height * renderScale));
-      renderer.setSize(renderWidth, renderHeight, false);
-      composer.setSize(renderWidth, renderHeight);
-      uniforms.uResolution.value.set(renderWidth, renderHeight);
+      renderer.setSize(renderSize.width, renderSize.height, false);
+      composer.setSize(renderSize.width, renderSize.height);
+      uniforms.uResolution.value.set(renderSize.width, renderSize.height);
       if (resolutionReadoutRef.current) {
-        resolutionReadoutRef.current.textContent = `${renderWidth.toLocaleString()} × ${renderHeight.toLocaleString()}`;
+        resolutionReadoutRef.current.textContent = `${renderSize.width.toLocaleString()} × ${renderSize.height.toLocaleString()}`;
       }
       tesseract.resize(width / height);
     };
