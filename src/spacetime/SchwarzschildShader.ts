@@ -205,8 +205,9 @@ vec3 traceSpacetime(
   if (radialComponent >= -1e-5) return skyColor(initialDirection);
 
   float inverseRadius = uMass / max(length(rayOrigin), 1e-5);
-  float observerMetricFactor = sqrt(max(1.0 - 2.0 * inverseRadius, 1e-5));
-  float impactMass = impactParameter / (uMass * observerMetricFactor);
+  // impactParameter was converted from the local camera ray to the
+  // Schwarzschild impact parameter in main().
+  float impactMass = impactParameter / uMass;
   if (impactMass < 1e-4) return vec3(0.0);
 
   vec3 tangentialDirection = initialDirection - radialComponent * radialBasis;
