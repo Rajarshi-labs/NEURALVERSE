@@ -202,13 +202,14 @@ vec3 traceSpacetime(
 ) {
   vec3 radialBasis = normalize(rayOrigin);
   float radialComponent = dot(initialDirection, radialBasis);
-  if (radialComponent >= -1e-5) return skyColor(initialDirection);
 
   float inverseRadius = uMass / max(length(rayOrigin), 1e-5);
   // impactParameter was converted from the local camera ray to the
   // Schwarzschild impact parameter in main().
   float impactMass = impactParameter / uMass;
-  if (impactMass < 1e-4) return vec3(0.0);
+  if (impactMass < 1e-4) {
+    return radialComponent < 0.0 ? vec3(0.0) : skyColor(initialDirection);
+  }
 
   vec3 tangentialDirection = initialDirection - radialComponent * radialBasis;
   float tangentialLength = length(tangentialDirection);
@@ -221,6 +222,9 @@ vec3 traceSpacetime(
       - inverseRadius * inverseRadius
       + 2.0 * inverseRadius * inverseRadius * inverseRadius
   ));
+  // A camera ray already pointing outward must integrate with dU/d(phi) < 0.
+  // This keeps even the background pixels on the per-pixel geodesic path.
+  if (radialComponent > 0.0) inverseRadiusDerivative = -inverseRadiusDerivative;
   vec2 state = vec2(inverseRadius, inverseRadiusDerivative);
   vec3 position = rayOrigin;
   vec3 backgroundDirection = initialDirection;
