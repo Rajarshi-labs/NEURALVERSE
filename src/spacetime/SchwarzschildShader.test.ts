@@ -57,7 +57,6 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 512;');
     expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
     expect(schwarzschildFragmentShader).toContain('uniform int uRayStepLimit;');
-    expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
   });
 
   it('applies disk temperature, Doppler beaming, and gravitational redshift', () => {
@@ -71,5 +70,6 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain(
       'color = vec3(0.000008, 0.000012, 0.000022);',
     );
+    expect(schwarzschildFragmentShader).toContain('(captured ? 0.0 : (escaped || hitDisk ? 0.20 : 0.34))');
   });
 });
