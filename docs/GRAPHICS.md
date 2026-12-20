@@ -2,21 +2,24 @@
 
 ## Black-hole environment
 
-The black-hole environment uses Three.js `WebGLRenderer` with a GLSL 3.0 full-screen fragment shader. Each fragment constructs an observer ray and estimates its impact parameter. Rays outside the strong-lensing region can take a direct procedural-sky path; other rays are numerically advanced through a Schwarzschild-inspired central-force approximation.
+The black-hole environment uses Three.js `WebGLRenderer` and a GLSL 3.0 full-screen fragment shader. Each output fragment constructs its own camera ray and traces it backward through the Schwarzschild spacetime. The ray is evolved in its orbital plane using the dimensionless inverse radius `U = M/r` and the null-geodesic equation:
 
-The shader includes:
+`d²U/dφ² + U = 3U²`
 
-- A bounded 128-iteration ray trace with a smoothly varying integration step.
-- A cached angular-momentum invariant for the central-force approximation.
-- A midpoint integrator in the weak field and a four-stage integrator near the strong-field region.
-- A capture threshold near the approximate event horizon.
-- Accretion-disk intersection, interpolated crossing direction, and procedural emission.
-- Photon-ring and corona falloff derived from the closest approach to their target radii.
-- Procedural starfield and nebula background.
+A fourth-order Runge-Kutta integrator advances the orbit. A ray is classified by its path: it is captured at the event horizon, intersects the equatorial accretion disk, or escapes to the background sky. The finite 512-step cinematic budget resolves the principal lensed image and near-critical photon-ring structure; it does not calculate an infinite sequence of subrings.
 
-The adaptive integration reduces repeated force evaluations on weak-field rays while retaining the higher-cost path integration around the photon sphere. It is a rendering optimization, not a claim that the shader is an exact null-geodesic solver.
+The non-spinning Schwarzschild radii are kept distinct:
 
-The output is a real-time visual approximation. It is not a full general-relativity solver, Kerr model, physically complete accretion-disk simulation, or a reproduction of the film's DNGR renderer.
+- Event horizon: `r = 2M`.
+- Photon sphere: `r = 3M`.
+- Innermost stable circular orbit (ISCO) and inner thin-disk edge: `r = 6M`.
+- Critical impact parameter / apparent shadow radius: `b = 3√3 M` (approximately `5.196M`).
+
+The disk uses a normalized thin-disk temperature profile, a blackbody-inspired colour ramp, circular-orbit Doppler beaming, and Schwarzschild gravitational redshift. The combined energy shift modulates the disk spectrum and approximate bolometric intensity as `g⁴`. A procedural texture adds turbulent streams and time variation; it is not a magnetohydrodynamic plasma simulation.
+
+The camera shader computes one ray for every output fragment (screen pixel). `fwidth`-based pixel-footprint filtering softens the shadow and disk boundaries without rendering a separate multi-sample ray for each pixel. Cinematic mode allows up to 512 integration steps; balanced mode uses up to 320.
+
+This is a Schwarzschild thin-disk visualization, not a Kerr renderer. It does not yet include frame dragging, spin-dependent ISCO shifts, GRMHD plasma dynamics, polarized radiative transfer, or the full set of higher-order photon subrings. It is not a reproduction of the film's DNGR renderer.
 
 ## Four-dimensional environment
 
