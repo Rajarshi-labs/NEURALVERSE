@@ -204,7 +204,9 @@ vec3 traceSpacetime(
   float radialComponent = dot(initialDirection, radialBasis);
   if (radialComponent >= -1e-5) return skyColor(initialDirection);
 
-  float impactMass = impactParameter / uMass;
+  float inverseRadius = uMass / max(length(rayOrigin), 1e-5);
+  float observerMetricFactor = sqrt(max(1.0 - 2.0 * inverseRadius, 1e-5));
+  float impactMass = impactParameter / (uMass * observerMetricFactor);
   if (impactMass < 1e-4) return vec3(0.0);
 
   vec3 tangentialDirection = initialDirection - radialComponent * radialBasis;
@@ -212,7 +214,6 @@ vec3 traceSpacetime(
   if (tangentialLength < 1e-6) return vec3(0.0);
   vec3 tangentBasis = tangentialDirection / tangentialLength;
 
-  float inverseRadius = uMass / max(length(rayOrigin), 1e-5);
   float inverseRadiusDerivative = sqrt(max(
     0.0,
     1.0 / (impactMass * impactMass)
@@ -290,7 +291,7 @@ vec3 traceSpacetime(
     CRITICAL_IMPACT + pixelFootprint,
     impactMass
   );
-  color += vec3(1.25, 1.42, 1.62) * criticalRing * outsideShadow * (escaped || hitDisk ? 0.20 : 0.34);
+  color += vec3(1.25, 1.42, 1.62) * criticalRing * outsideShadow * (captured ? 0.0 : (escaped || hitDisk ? 0.20 : 0.34));
 
   float photonShell = exp(-pow((1.0 / max(state.x, 1e-5) - PHOTON_SPHERE) / 0.32, 2.0));
   if (!captured && !hitDisk && !escaped) {
@@ -310,7 +311,9 @@ void main() {
   vec3 direction = cameraRay(ndc, aspect);
 
   // One independently traced backward ray per output fragment / screen pixel.
-  float impactParameter = length(cross(rayOrigin, direction));
+  float observerInverseRadius = uMass / max(length(rayOrigin), 1e-5);
+  float observerMetricFactor = sqrt(max(1.0 - 2.0 * observerInverseRadius, 1e-5));
+  float impactParameter = length(cross(rayOrigin, direction)) / observerMetricFactor;
   float pixelFootprint = max(fwidth(impactParameter / uMass), 0.004);
   vec3 color = traceSpacetime(rayOrigin, direction, impactParameter, pixelFootprint);
 
