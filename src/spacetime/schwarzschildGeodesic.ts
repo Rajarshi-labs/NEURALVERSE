@@ -38,6 +38,30 @@ export function schwarzschildInitialInverseRadiusDerivative(
   return Math.sqrt(Math.max(0, squared));
 }
 
+/**
+ * Local orthonormal photon-direction components at radius U=M/r.
+ * The direction is for the backward camera-to-source ray.
+ */
+export function schwarzschildLocalPhotonDirection(
+  impactParameterM: number,
+  inverseRadius: number,
+  inverseRadiusDerivative: number,
+): { radial: number; tangential: number } {
+  if (!Number.isFinite(impactParameterM) || impactParameterM <= 0
+    || !Number.isFinite(inverseRadius) || inverseRadius <= 0
+    || !Number.isFinite(inverseRadiusDerivative)) {
+    throw new RangeError('Photon direction requires finite geodesic values and a positive impact parameter.');
+  }
+  const metricFactor = Math.sqrt(Math.max(1 - 2 * inverseRadius, 0));
+  const radial = -impactParameterM * inverseRadiusDerivative;
+  const tangential = impactParameterM * inverseRadius * metricFactor;
+  const magnitude = Math.hypot(radial, tangential);
+  if (magnitude <= 1e-12) {
+    throw new RangeError('Photon direction is degenerate at the supplied geodesic state.');
+  }
+  return { radial: radial / magnitude, tangential: tangential / magnitude };
+}
+
 /** One fourth-order Runge-Kutta step in orbital angle phi. */
 export function integrateSchwarzschildOrbit(
   state: SchwarzschildOrbitState,
