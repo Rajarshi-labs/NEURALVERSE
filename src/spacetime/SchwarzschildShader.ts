@@ -258,7 +258,18 @@ vec3 traceSpacetime(
       float diskRadius = length(crossing.xz) / uMass;
       if (diskRadius >= INNER_DISK - pixelFootprint &&
           diskRadius <= OUTER_DISK + pixelFootprint) {
-        vec3 crossingDirection = normalize(nextPosition - position);
+        float hitInverseRadius = mix(state.x, nextState.x, crossingT);
+         float hitDerivative = mix(state.y, nextState.y, crossingT);
+         float hitPhi = mix(phi, nextPhi, crossingT);
+         float localMetric = sqrt(max(1.0 - 2.0 * hitInverseRadius, 1e-5));
+         float localRadialComponent = -impactMass * hitDerivative;
+         float localTangentComponent = impactMass * hitInverseRadius * localMetric;
+         vec3 localRadialBasis = radialBasis * cos(hitPhi) + tangentBasis * sin(hitPhi);
+         vec3 localTangentBasis = -radialBasis * sin(hitPhi) + tangentBasis * cos(hitPhi);
+         vec3 crossingDirection = normalize(
+           localRadialBasis * localRadialComponent
+             + localTangentBasis * localTangentComponent
+         );
         diskColor = diskEmission(crossing, crossingDirection, pixelFootprint);
         hitDisk = true;
         break;
