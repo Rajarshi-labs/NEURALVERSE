@@ -46,6 +46,22 @@ The spatial model is represented as `(x, y, z, w; t)`: W is the fourth spatial c
 
 Open the [live experience](https://rajarshi-labs.github.io/NEURALVERSE/) in a desktop browser with WebGL 2 enabled. A compatible GPU driver is recommended.
 
+### Hardware requirements
+
+The renderer is GPU-intensive: the black-hole scene traces a separate backward light ray for each output pixel, while the 4D environment also uses a volumetric shader. These are practical starting points, not guaranteed performance ratings; browser, driver, display resolution, GPU power limits, and the selected quality mode all affect results.
+
+| Tier | GPU | System memory | CPU | Intended use |
+|---|---|---:|---|---|
+| **Minimum / Balanced** | WebGL 2-capable dedicated GPU with **4 GB VRAM** | **16 GB RAM** | Modern 4-core CPU | 1080p class display, BALANCED mode |
+| **Recommended / High quality** | Dedicated GPU with **8 GB VRAM or more** | **32 GB RAM** | Modern 6- to 8-core CPU | 1440p to 4K displays, higher ray-step count |
+| **Maximum / 8K target** | High-end GPU with **16 GB VRAM or more** | **32 GB RAM minimum; 64 GB preferred** | Modern 8-core or better CPU | Large internal render targets and cinematic ray tracing; real-time 8K is not guaranteed |
+
+**Required software support:** a current desktop browser (Chrome or Edge recommended), WebGL 2, current graphics drivers, and browser hardware acceleration enabled.
+
+A laptop with **RTX 3050 4 GB VRAM and 16 GB RAM** meets the stated minimum tier. Use BALANCED mode first; the MAXIMUM 8K setting may be too demanding for sustained real-time use on that GPU. A 4 GB GPU is not an 8K real-time target.
+
+The 8K label refers to an internal render-target ceiling of 7680 × 4320, not native monitor output or a promise of a fixed frame rate. At 8K, a single RGBA8 colour buffer alone is about 127 MiB; post-processing requires additional buffers. The browser/GPU may impose a lower limit or run out of memory before reaching the nominal ceiling.
+
 ### Controls
 
 | Environment | Input | Action |
@@ -88,15 +104,15 @@ The shader validation command requires `glslangValidator` from the Khronos GLSL 
 
 ## Rendering and performance
 
-The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**. The actual size is capped by the WebGL device's texture, renderbuffer, and viewport limits. This is an internal render target—not a guarantee of native 8K display output. The monitor's physical resolution still determines the final displayed image.
+The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**, subject to the active GPU's texture, renderbuffer, and viewport limits. The black-hole shader traces up to **512 Schwarzschild-geodesic integration steps per pixel** in this mode. **BALANCED** uses a lower internal render target and up to **320 steps per pixel**. Both modes retain one camera ray per output fragment; edge transitions are filtered using the pixel footprint.
 
-The volumetric-style shader uses 72 samples per visible ray. High render targets can increase GPU memory use and reduce frame rate. Use **BALANCED** on devices that struggle with the maximum preset.
+The separate 4D hypersphere volume shader uses **72 samples per ray**. That count does not describe the black-hole ray tracer. High render targets multiply pixel work and post-processing memory use. Start with BALANCED on lower-memory GPUs and move to MAXIMUM 8K only when the GPU has sufficient headroom. The 8K value is an internal target ceiling, not native display output or a guaranteed real-time frame rate.
 
 ## Scientific scope and limitations
 
 NEURALVERSE is an interactive scientific-fiction visualization, not a validated astrophysics simulator.
 
-- The black-hole scene is a **Schwarzschild-inspired visual approximation**. It is not a complete general-relativity solver, a Kerr rotating-black-hole model, or the proprietary DNGR renderer used for *Interstellar*.
+- The black-hole scene numerically integrates the Schwarzschild null-geodesic orbit equation for a non-spinning hole and includes an idealized thin-disk emission model. It is not a GRMHD plasma simulation, full radiative-transfer solver, Kerr rotating-black-hole renderer, or the proprietary DNGR renderer used for *Interstellar*.
 - A 2D display cannot show four spatial dimensions directly. The fourth coordinate is represented through mathematical rotations, projections, and cross-sections.
 - T is an authored event-state parameter, not a physical time-travel mechanism.
 - Shader compilation and CI success do not prove identical output across browsers, GPUs, and graphics drivers.
