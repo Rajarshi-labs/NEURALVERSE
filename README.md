@@ -129,6 +129,9 @@ src/
     SpacetimeExperience.tsx
     SpacetimeExperience.css
     SchwarzschildShader.ts
+    SchwarzschildShader.test.ts
+    schwarzschildGeodesic.ts
+    schwarzschildGeodesic.test.ts
     TesseractWorld.ts
     TesseractWorld.test.ts
   styles/
