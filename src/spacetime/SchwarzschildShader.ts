@@ -10,6 +10,7 @@ void main() {
 
 export const schwarzschildFragmentShader = `
 precision highp float;
+precision highp int;
 
 uniform vec2 uResolution;
 uniform float uTime;
@@ -18,15 +19,19 @@ uniform float uPitch;
 uniform float uDistance;
 uniform float uMass;
 uniform float uFade;
+uniform int uRayStepLimit;
 
 in vec2 vUv;
 out vec4 outColor;
 
+// All radii below are expressed in units of the black-hole mass M.
 const float EVENT_HORIZON = 2.0;
 const float PHOTON_SPHERE = 3.0;
-const float INNER_DISK = 2.2;
-const float OUTER_DISK = 13.5;
-const int RAY_STEPS = 128;
+const float INNER_DISK = 6.0;   // Schwarzschild ISCO: r = 6M
+const float OUTER_DISK = 24.0;
+const float CRITICAL_IMPACT = 5.196152423; // 3 * sqrt(3) * M
+const int MAX_RAY_STEPS = 512;
+const float PHI_STEP = 0.02;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -56,10 +61,10 @@ float noise3(vec3 p) {
 float fbm(vec3 p) {
   float value = 0.0;
   float amplitude = 0.5;
-  for (int octave = 0; octave < 3; octave++) {
+  for (int octave = 0; octave < 4; octave++) {
     value += noise3(p) * amplitude;
     p *= 2.02;
-    amplitude *= 0.48;
+    amplitude *= 0.47;
   }
   return value;
 }
@@ -101,50 +106,79 @@ vec3 skyColor(vec3 direction) {
   return sky;
 }
 
-vec3 gravitationalAcceleration(vec3 position, float gravityStrength) {
-  float radiusSquared = max(dot(position, position), 1e-5);
-  vec3 acceleration = gravityStrength * position /
-    max(radiusSquared * radiusSquared * sqrt(radiusSquared), 1e-5);
-  float magnitude = length(acceleration);
-  return magnitude > 1.25 ? acceleration * (1.25 / magnitude) : acceleration;
+// Planar null geodesics in Schwarzschild spacetime, using U = M/r:
+// d²U/dφ² + U = 3U².
+vec2 geodesicDerivative(vec2 state) {
+  return vec2(state.y, 3.0 * state.x * state.x - state.x);
 }
 
-vec3 diskEmission(vec3 hit, vec3 rayDirection) {
-  float radius = length(hit.xz);
+vec2 integrateGeodesicRK4(vec2 state, float stepSize) {
+  vec2 k1 = geodesicDerivative(state);
+  vec2 k2 = geodesicDerivative(state + 0.5 * stepSize * k1);
+  vec2 k3 = geodesicDerivative(state + 0.5 * stepSize * k2);
+  vec2 k4 = geodesicDerivative(state + stepSize * k3);
+  return state + (stepSize / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+}
+
+vec3 positionOnOrbit(vec3 radialBasis, vec3 tangentBasis, float phi, float inverseRadius) {
+  float radius = uMass / max(inverseRadius, 1e-6);
+  return radius * (radialBasis * cos(phi) + tangentBasis * sin(phi));
+}
+
+vec3 blackbodyDiskColor(float normalizedTemperature) {
+  float t = clamp(normalizedTemperature, 0.0, 1.5);
+  vec3 deepRed = vec3(0.72, 0.018, 0.003);
+  vec3 orange = vec3(1.55, 0.19, 0.018);
+  vec3 gold = vec3(2.55, 0.88, 0.24);
+  vec3 hotWhite = vec3(3.25, 2.78, 2.12);
+  vec3 blueWhite = vec3(2.55, 2.95, 3.55);
+  vec3 color = mix(deepRed, orange, smoothstep(0.04, 0.40, t));
+  color = mix(color, gold, smoothstep(0.36, 0.74, t));
+  color = mix(color, hotWhite, smoothstep(0.70, 1.00, t));
+  color = mix(color, blueWhite, smoothstep(1.00, 1.38, t) * 0.70);
+  return color;
+}
+
+vec3 diskEmission(vec3 hit, vec3 backTraceDirection, float pixelFootprint) {
+  float radius = length(hit.xz) / uMass;
   float angle = atan(hit.z, hit.x);
-  float radialT = clamp((radius - INNER_DISK) / (OUTER_DISK - INNER_DISK), 0.0, 1.0);
-  float orbitalRate = 1.9 / sqrt(max(radius, 2.2));
-  float localTime = uTime * orbitalRate * 0.24;
+  float innerRatio = INNER_DISK / max(radius, INNER_DISK);
+  // Steady, optically-thick thin-disk temperature profile:
+  // T⁴ ∝ r⁻³ [1 - sqrt(rISCO/r)].
+  float rawFlux = pow(innerRatio, 3.0) * max(0.0, 1.0 - sqrt(innerRatio));
+  const float PEAK_NOVIKOV_THORNE_SHAPE = 0.05665;
+  float normalizedFlux = clamp(rawFlux / PEAK_NOVIKOV_THORNE_SHAPE, 0.0, 1.0);
+  float localTemperature = pow(normalizedFlux, 0.25);
 
-  // Two scales of turbulence break the disk into readable streams and knots.
-  float turbulence = fbm(vec3(hit.xz * 1.18, uTime * 0.022));
-  float fineStructure = fbm(vec3(hit.xz * 2.75 + 8.4, uTime * 0.034));
-  float spiralA = sin(angle * 14.0 - localTime * 8.5 + turbulence * 7.2 + fineStructure * 3.0);
-  float spiralB = sin(angle * 29.0 - localTime * 12.0 + fineStructure * 5.2 + radius * 0.7);
-  float stream = smoothstep(-0.68, 0.78, spiralA + (turbulence - 0.48) * 2.05);
-  float knots = 0.62 + 0.38 * smoothstep(-0.45, 0.82, spiralB);
-  float density = stream * knots;
+  float turbulence = fbm(vec3(hit.xz * 0.70, uTime * 0.018));
+  float fineStructure = fbm(vec3(hit.xz * 1.85 + 8.4, uTime * 0.027));
+  float orbitalRate = 1.0 / pow(max(radius, INNER_DISK), 1.5);
+  float localTime = uTime * orbitalRate * 15.0;
+  float spiralA = sin(angle * 13.0 - localTime + turbulence * 6.0 + fineStructure * 2.6);
+  float spiralB = sin(angle * 27.0 - localTime * 1.42 + fineStructure * 4.4 + radius * 0.34);
+  float streams = smoothstep(-0.75, 0.78, spiralA + (turbulence - 0.48) * 1.8);
+  float knots = 0.74 + 0.26 * smoothstep(-0.5, 0.85, spiralB);
+  float diskTexture = (0.34 + 0.82 * streams) * knots;
+  diskTexture *= 0.90 + 0.10 * sin(angle * 3.0 - localTime * 0.8 + turbulence * 4.0);
 
-  float innerHeat = pow(1.0 - radialT, 1.22);
-  float innerCut = smoothstep(INNER_DISK, 2.55, radius);
-  float outerCut = 1.0 - smoothstep(11.0, OUTER_DISK, radius);
-  float broadEnvelope = pow(1.0 - radialT, 0.58);
-  float radialProfile = innerCut * outerCut * (0.24 + broadEnvelope * 0.92);
-
-  // Radial temperature ramp: cooler iron-red outskirts, incandescent inner flow.
-  vec3 ironRed = vec3(0.16, 0.009, 0.006);
-  vec3 hotOrange = vec3(1.05, 0.105, 0.018);
-  vec3 gold = vec3(2.25, 0.72, 0.24);
-  vec3 whiteCore = vec3(3.45, 2.55, 1.55);
-  vec3 temperature = mix(ironRed, hotOrange, smoothstep(0.02, 0.58, innerHeat));
-  temperature = mix(temperature, gold, smoothstep(0.38, 0.88, innerHeat));
-  temperature = mix(temperature, whiteCore, smoothstep(0.80, 1.0, innerHeat) * 0.58);
-
+  // Circular-orbit speed measured by a local static observer in Schwarzschild:
+  // beta = sqrt(M / (r - 2M)); M is one in these normalized coordinates.
+  float beta = sqrt(1.0 / max(radius - 2.0, 1e-4));
+  beta = clamp(beta, 0.0, 0.78);
+  float gamma = inversesqrt(max(1.0 - beta * beta, 0.05));
   vec3 orbitalVelocity = normalize(vec3(-hit.z, 0.0, hit.x));
-  float doppler = pow(clamp(1.0 + 0.68 * dot(orbitalVelocity, -rayDirection), 0.18, 1.9), 2.7);
-  float hotKnot = 0.86 + 0.14 * sin(angle * 2.0 - localTime * 4.0 + turbulence * 5.0);
-  float filamentContrast = 0.30 + density * 1.04 + fineStructure * 0.18;
-  return temperature * radialProfile * filamentContrast * doppler * hotKnot;
+  // The shader traces camera-to-source; physical photon travel is the opposite direction.
+  float cosTheta = clamp(dot(orbitalVelocity, -backTraceDirection), -1.0, 1.0);
+  float dopplerFactor = 1.0 / max(gamma * (1.0 - beta * cosTheta), 0.08);
+  float gravitationalFactor = sqrt(max(1e-4, 1.0 - 2.0 / max(radius, INNER_DISK)));
+  float energyShift = clamp(gravitationalFactor * dopplerFactor, 0.05, 2.25);
+
+  float innerEdge = smoothstep(INNER_DISK - pixelFootprint, INNER_DISK + pixelFootprint, radius);
+  float outerEdge = 1.0 - smoothstep(OUTER_DISK - pixelFootprint, OUTER_DISK + pixelFootprint, radius);
+  float relativisticBrightness = pow(energyShift, 4.0);
+  float intensity = normalizedFlux * diskTexture * innerEdge * outerEdge * relativisticBrightness * 1.55;
+  vec3 spectrum = blackbodyDiskColor(localTemperature * energyShift);
+  return spectrum * intensity;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect) {
@@ -160,101 +194,108 @@ vec3 cameraRay(vec2 ndc, float aspect) {
   return normalize(forward + right * ndc.x * aspect * 0.60 + up * ndc.y * 0.60);
 }
 
-vec3 traceSpacetime(vec3 rayOrigin, vec3 initialDirection) {
-  float impactParameter = length(cross(rayOrigin, initialDirection));
-  if (impactParameter > OUTER_DISK + 5.5) return skyColor(initialDirection);
+vec3 traceSpacetime(
+  vec3 rayOrigin,
+  vec3 initialDirection,
+  float impactParameter,
+  float pixelFootprint
+) {
+  vec3 radialBasis = normalize(rayOrigin);
+  float radialComponent = dot(initialDirection, radialBasis);
+  if (radialComponent >= -1e-5) return skyColor(initialDirection);
 
+  float impactMass = impactParameter / uMass;
+  if (impactMass < 1e-4) return vec3(0.0);
+
+  vec3 tangentialDirection = initialDirection - radialComponent * radialBasis;
+  float tangentialLength = length(tangentialDirection);
+  if (tangentialLength < 1e-6) return vec3(0.0);
+  vec3 tangentBasis = tangentialDirection / tangentialLength;
+
+  float inverseRadius = uMass / max(length(rayOrigin), 1e-5);
+  float inverseRadiusDerivative = sqrt(max(
+    0.0,
+    1.0 / (impactMass * impactMass)
+      - inverseRadius * inverseRadius
+      + 2.0 * inverseRadius * inverseRadius * inverseRadius
+  ));
+  vec2 state = vec2(inverseRadius, inverseRadiusDerivative);
   vec3 position = rayOrigin;
-  vec3 direction = normalize(initialDirection);
-  // Angular momentum is conserved in this central-force model. Compute it
-  // once per ray instead of rebuilding the cross product at every RK stage.
-  vec3 angularMomentum = cross(rayOrigin, direction);
-  float gravityStrength = -3.0 * uMass * dot(angularMomentum, angularMomentum);
-  float closestApproach = 1e5;
-  float closestCoronaDistance = 1e5;
-  vec3 diskLight = vec3(0.0);
-  float diskHits = 0.0;
+  vec3 backgroundDirection = initialDirection;
+  vec3 diskColor = vec3(0.0);
+  float phi = 0.0;
   bool captured = false;
+  bool hitDisk = false;
+  bool escaped = false;
 
-  for (int stepIndex = 0; stepIndex < RAY_STEPS; stepIndex++) {
-    float radius = length(position);
-    closestApproach = min(closestApproach, radius);
-    closestCoronaDistance = min(closestCoronaDistance, abs(radius - 4.5 * uMass));
+  for (int stepIndex = 0; stepIndex < MAX_RAY_STEPS; stepIndex++) {
+    if (stepIndex >= uRayStepLimit) break;
+    vec2 nextState = integrateGeodesicRK4(state, PHI_STEP);
+    float nextInverseRadius = nextState.x;
+    float nextPhi = phi + PHI_STEP;
 
-    if (radius <= EVENT_HORIZON * uMass * 1.012) {
+    if (nextInverseRadius >= 1.0 / EVENT_HORIZON) {
       captured = true;
       break;
     }
-    if (radius > 64.0 && stepIndex > 12) break;
 
-    float nearField = 1.0 - smoothstep(3.1 * uMass, 14.0 * uMass, radius);
-    float stepLength = mix(0.40, 0.105, nearField);
-    vec3 k1d = gravitationalAcceleration(position, gravityStrength);
-    vec3 nextPosition;
-    vec3 nextDirection;
-
-    if (radius > 8.0 * uMass) {
-      // Weak-field rays need fewer force evaluations. A midpoint step is
-      // sufficient here; the more expensive four-stage integrator is kept
-      // for the strong-field region around the photon sphere.
-      vec3 midpointPosition = position + direction * (stepLength * 0.5);
-      vec3 midpointDirection = normalize(direction + k1d * (stepLength * 0.5));
-      vec3 midpointAcceleration = gravitationalAcceleration(midpointPosition, gravityStrength);
-      nextPosition = position + midpointDirection * stepLength;
-      nextDirection = normalize(direction + midpointAcceleration * stepLength);
-    } else {
-      vec3 k1p = direction;
-      vec3 direction2 = normalize(direction + k1d * (stepLength * 0.5));
-      vec3 position2 = position + k1p * (stepLength * 0.5);
-      vec3 k2p = direction2;
-      vec3 k2d = gravitationalAcceleration(position2, gravityStrength);
-      vec3 direction3 = normalize(direction + k2d * (stepLength * 0.5));
-      vec3 position3 = position + k2p * (stepLength * 0.5);
-      vec3 k3p = direction3;
-      vec3 k3d = gravitationalAcceleration(position3, gravityStrength);
-      vec3 direction4 = normalize(direction + k3d * stepLength);
-      vec3 position4 = position + k3p * stepLength;
-      vec3 k4p = direction4;
-      vec3 k4d = gravitationalAcceleration(position4, gravityStrength);
-
-      nextPosition = position + (stepLength / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p);
-      nextDirection = normalize(direction + (stepLength / 6.0) * (k1d + 2.0 * k2d + 2.0 * k3d + k4d));
+    if (nextInverseRadius <= 0.0) {
+      backgroundDirection = normalize(radialBasis * cos(nextPhi) + tangentBasis * sin(nextPhi));
+      escaped = true;
+      break;
     }
 
+    vec3 nextPosition = positionOnOrbit(radialBasis, tangentBasis, nextPhi, nextInverseRadius);
     if (position.y * nextPosition.y < 0.0) {
       float crossingT = position.y / (position.y - nextPosition.y);
       vec3 crossing = mix(position, nextPosition, crossingT);
-      float diskRadius = length(crossing.xz);
-      if (diskRadius > INNER_DISK && diskRadius < OUTER_DISK) {
-        float layerWeight = diskHits < 0.5 ? 1.0 : 0.62;
-        vec3 crossingDirection = normalize(mix(direction, nextDirection, crossingT));
-        diskLight += diskEmission(crossing, crossingDirection) * layerWeight;
-        diskHits += 1.0;
+      float diskRadius = length(crossing.xz) / uMass;
+      if (diskRadius >= INNER_DISK - pixelFootprint &&
+          diskRadius <= OUTER_DISK + pixelFootprint) {
+        vec3 crossingDirection = normalize(nextPosition - position);
+        diskColor = diskEmission(crossing, crossingDirection, pixelFootprint);
+        hitDisk = true;
+        break;
       }
     }
 
+    state = nextState;
+    phi = nextPhi;
     position = nextPosition;
-    direction = nextDirection;
+    backgroundDirection = normalize(radialBasis * cos(phi) + tangentBasis * sin(phi));
+
+    if (state.x < 0.005 && state.y < 0.0) {
+      escaped = true;
+      break;
+    }
   }
 
-  vec3 background = skyColor(direction);
-  vec3 color = captured ? background * 0.012 : background;
-  color += diskLight * (captured ? 1.0 : 0.92);
+  vec3 color;
+  if (captured) {
+    // No emitted light is assigned to the event horizon / capture region.
+    color = vec3(0.000008, 0.000012, 0.000022);
+  } else if (hitDisk) {
+    color = diskColor;
+  } else {
+    color = skyColor(backgroundDirection);
+  }
 
-  float coronaGlow = exp(-pow(closestCoronaDistance / 1.65, 2.0));
-  float photonShell = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.145, 2.0));
-  float photonHalo = exp(-pow((closestApproach - PHOTON_SPHERE * uMass) / 0.48, 2.0));
-  float innerLens = exp(-pow((closestApproach - 3.42 * uMass) / 0.62, 2.0));
+  // The critical impact parameter is the apparent shadow radius. The underlying
+  // geodesics create the lensed image; this restrained term only resolves the
+  // narrow high-order ring at finite screen resolution.
+  float ringWidth = max(0.030, pixelFootprint * 1.15);
+  float criticalRing = exp(-pow((impactMass - CRITICAL_IMPACT) / ringWidth, 2.0));
+  float outsideShadow = smoothstep(
+    CRITICAL_IMPACT - pixelFootprint,
+    CRITICAL_IMPACT + pixelFootprint,
+    impactMass
+  );
+  color += vec3(1.25, 1.42, 1.62) * criticalRing * outsideShadow * (escaped || hitDisk ? 0.20 : 0.34);
 
-  // Keep the capture shadow nearly black and reserve bloom for the thin hot ring.
-  if (captured) color = vec3(0.000015, 0.000022, 0.000040);
-  color += vec3(2.55, 1.62, 0.92) * photonShell * 1.18;
-  color += vec3(0.90, 0.48, 0.22) * photonHalo * 0.075;
-  color += vec3(0.10, 0.25, 0.44) * innerLens * 0.16;
-  color += vec3(0.13, 0.24, 0.39) * coronaGlow * 0.022;
-
-  float outerScattering = exp(-pow((closestApproach - 5.8 * uMass) / 2.1, 2.0));
-  color += vec3(0.025, 0.060, 0.11) * outerScattering;
+  float photonShell = exp(-pow((1.0 / max(state.x, 1e-5) - PHOTON_SPHERE) / 0.32, 2.0));
+  if (!captured && !hitDisk && !escaped) {
+    color += vec3(0.09, 0.12, 0.18) * photonShell * 0.12;
+  }
   return color;
 }
 
@@ -267,13 +308,17 @@ void main() {
     cos(uYaw) * cos(uPitch) * uDistance
   );
   vec3 direction = cameraRay(ndc, aspect);
-  vec3 color = traceSpacetime(rayOrigin, direction);
+
+  // One independently traced backward ray per output fragment / screen pixel.
+  float impactParameter = length(cross(rayOrigin, direction));
+  float pixelFootprint = max(fwidth(impactParameter / uMass), 0.004);
+  vec3 color = traceSpacetime(rayOrigin, direction, impactParameter, pixelFootprint);
 
   float vignette = 1.0 - smoothstep(0.24, 1.46, dot(ndc, ndc));
   color *= mix(0.52, 1.0, vignette);
   float fineGrain = hash31(vec3(gl_FragCoord.xy, 7.31)) - 0.5;
-  color += fineGrain * 0.0018;
+  color += fineGrain * 0.0012;
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
-  outColor = vec4(color, 1.0);
+  outColor = vec4(max(color, vec3(0.0)), 1.0);
 }
 `;
