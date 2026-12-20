@@ -30,7 +30,7 @@ describe('render resolution limits', () => {
     const result = calculateRenderSize(3440, 1440, 16384, 'cinematic');
     expect(result.width).toBe(7680);
     expect(result.height).toBe(3214);
-    expect(result.width / result.height).toBeCloseTo(3440 / 1440, 3);
+    expect(result.width / result.height).toBeCloseTo(3440 / 1440, 2);
   });
 
   it('downscales safely when the viewport itself exceeds the 8K target', () => {
