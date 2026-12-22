@@ -3,21 +3,23 @@
 ## Current source revision
 
 - **Default branch:** `main`
-- **Merged change:** [PR #7 — Kerr spacetime and plasma emission](https://github.com/Rajarshi-labs/NEURALVERSE/pull/7)
-- **Main commit:** [`207eaa3`](https://github.com/Rajarshi-labs/NEURALVERSE/commit/207eaa3edec07693f8430512d281c04ea1e2e1df)
-- **CI run:** [50961378679](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50961378679) — completed successfully on the merged `main` commit.
+- **Current main commit:** [`d66ad1d`](https://github.com/Rajarshi-labs/NEURALVERSE/commit/d66ad1d89b25247f4817051f0f120d90c122043b)
+- **Kerr renderer implementation:** [PR #7 — Kerr spacetime and plasma emission](https://github.com/Rajarshi-labs/NEURALVERSE/pull/7)
+- **Repository maintenance:** [PR #8 — documentation and maintenance polish](https://github.com/Rajarshi-labs/NEURALVERSE/pull/8)
 
 ## Automated checks
 
-The CI workflow runs the following checks:
+The repository-polish pull request ran the GitHub Actions CI workflow successfully on commit [`8e72b73`](https://github.com/Rajarshi-labs/NEURALVERSE/commit/8e72b73fe32c5ae52397d705cce2e6df79aa9a62):
 
-1. Installs project dependencies.
-2. Validates the GLSL shader program pairs with `glslangValidator`.
-3. Runs TypeScript type checking.
-4. Runs the Vitest unit-test suite.
-5. Creates a production Vite build.
+1. Dependency installation.
+2. GLSL shader validation.
+3. TypeScript type checking.
+4. Vitest unit tests.
+5. Production Vite build.
 
-The Kerr implementation's test suite includes horizon and ISCO limits, local ZAMO-to-Carter constant conversion, separated radial and polar potentials, finite numerical integration, repeated equatorial disk crossings, and plasma-model evolution and output bounds.
+The Kerr implementation test run reported **54 tests across 7 test files**, including Kerr horizon/ISCO limits, local ZAMO-to-Carter constant conversion, separated radial and polar potentials, finite numerical integration, repeated equatorial disk crossings, and plasma-model evolution/output bounds.
+
+See [the successful repository-polish CI run](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50963850634).
 
 ## Implemented numerical model
 
