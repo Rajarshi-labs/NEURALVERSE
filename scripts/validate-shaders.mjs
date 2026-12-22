@@ -94,6 +94,14 @@ const namedPrograms = [
     preamble: threeVertexPreamble,
   },
   {
+    name: 'Schwarzschild reference ray tracer',
+    file: 'src/spacetime/SchwarzschildShader.ts',
+    vertex: 'schwarzschildVertexShader',
+    fragment: 'schwarzschildFragmentShader',
+    version: 300,
+    preamble: '',
+  },
+  {
     name: 'Kerr relativistic ray tracer',
     file: 'src/spacetime/KerrShader.ts',
     vertex: 'kerrVertexShader',
