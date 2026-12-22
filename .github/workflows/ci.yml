@@ -28,6 +28,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
       - name: Install GLSL validator
         run: |
           sudo apt-get update
