@@ -66,7 +66,7 @@ export default function SpacetimeExperience() {
   const [timeSlice, setTimeSlice] = useState(0);
   const [eventTime, setEventTime] = useState(0);
   const [timePlaying, setTimePlaying] = useState(true);
-  const [nearHorizon, setNearHorizon] = useState(false);
+  const [entryAvailable, setEntryAvailable] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [cinematicQuality, setCinematicQuality] = useState(true);
@@ -155,7 +155,7 @@ export default function SpacetimeExperience() {
     eventTimeRef.current = 0;
     setTimePlaying(true);
     timePlayingRef.current = true;
-    setNearHorizon(false);
+    setEntryAvailable(false);
     setInsideVolume(false);
     insideVolumeRef.current = false;
     setSceneReady(false);
@@ -447,7 +447,7 @@ void main() {
     let raf = 0;
     let contextLost = false;
     const clock = new THREE.Clock();
-    let nearHorizonState = false;
+    let entryAvailableState = false;
     let phaseAtLastRender: Phase = 'approach';
     let lastTimeUiSync = 0;
     let eventTimeDirection = 1;
@@ -461,9 +461,9 @@ void main() {
         distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
       }
       const near = distance < 7.5;
-      if (near !== nearHorizonState) {
-        nearHorizonState = near;
-        setNearHorizon(near);
+      if (near !== entryAvailableState) {
+        entryAvailableState = near;
+        setEntryAvailable(near);
       }
     };
 
@@ -473,8 +473,8 @@ void main() {
       yaw = -0.16;
       pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
       setDistance(46, true);
-      nearHorizonState = false;
-      setNearHorizon(false);
+      entryAvailableState = false;
+      setEntryAvailable(false);
     };
     restartRef.current = resetCamera;
     observerDistanceSetRef.current = (nextDistance) => {
@@ -848,7 +848,7 @@ void main() {
 
       <section className="spacetime-title" aria-label="Current environment">
         <span>{phase === 'approach' ? 'A GRAVITATIONAL JOURNEY' : 'A NEW SPATIAL DIMENSION'}</span>
-        <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
+        <h1>{phase === 'approach' ? <>THE GRAVITATIONAL<br /><em>EDGE OF LIGHT.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
         <p>{phase === 'approach'
           ? 'A distant observer. A field of stars. A black hole bending the light of the universe.'
           : 'Explore the fourth spatial coordinate W, then move through event time T. Spatial geometry and temporal evolution remain distinct and interactive.'}</p>
@@ -857,7 +857,7 @@ void main() {
       {phase === 'approach' && (
         <div className="spacetime-near-field">
           <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>46.0 M</strong></div>
-          {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>ENTER THE 4D FIELD <b>↗</b></button>}
+          {entryAvailable && <button className="spacetime-cross" onClick={enterTesseract}>ENTER THE 4D FIELD <b>↗</b></button>}
         </div>
       )}
 
@@ -1114,7 +1114,7 @@ void main() {
             <>
               <span>DRAG <b>ORBIT</b></span><i />
               <span>SCROLL <b>APPROACH</b></span><i />
-              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'ENTER 4D FIELD' : 'APPROACH THE BLACK HOLE'}</b></span>
+              <span>{entryAvailable ? 'E' : '—'} <b>{entryAvailable ? 'ENTER 4D FIELD' : 'APPROACH THE BLACK HOLE'}</b></span>
             </>
           ) : (
             <>
