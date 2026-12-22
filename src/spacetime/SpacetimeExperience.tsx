@@ -169,7 +169,7 @@ export default function SpacetimeExperience() {
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uFade: { value: 0 },
-      uRayStepLimit: { value: 1024 },
+      uRayStepLimit: { value: 4096 },
     };
 
     const blackHoleScene = new THREE.Scene();
