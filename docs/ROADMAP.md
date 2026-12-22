@@ -15,6 +15,7 @@ This roadmap separates capabilities already present in the repository from work 
 - [x] Tesseract topology: 16 vertices, 32 edges, 24 square 2-faces, and 8 cubic cells.
 - [x] Six independently adjustable 4D coordinate-plane rotations, perspective projection, fixed-W projected cube, hypersphere cross-section, and separate T timeline.
 - [x] Visibility controls for vertices, edges, 2-faces, and the W-slice geometry, with pure, dual-rotation, and spacetime-twist presets.
+- [x] On-demand science notes, model-limit explanations, and validated browser-local save/restore for visualization presets.
 - [x] Unit tests for numerical helpers, plasma evolution, render sizing, camera smoothing, and tesseract geometry.
 - [x] GitHub Actions checks for shader validation, TypeScript, unit tests, and a production build.
 
