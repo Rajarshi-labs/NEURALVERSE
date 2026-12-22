@@ -10,7 +10,7 @@ This roadmap separates capabilities already present in the repository from work 
 - [x] Repeated equatorial crossings for a finite set of higher-order lensed disk images.
 - [x] Reduced periodic 2D resistive-MHD disk-patch model coupled to the shader's emission model.
 - [x] Camera orbit, approach/retreat, fullscreen, and rendering presets.
-- [x] Live Kerr spin, inclination, and observer-distance controls; computed horizon/ISCO readouts; disk-radiance adjustment; and face-on/cinematic/edge-on camera presets.
+- [x] Live Kerr spin, inclination, and observer-distance controls; computed horizon/ISCO readouts; disk-radiance and higher-order image-gain controls; and face-on/cinematic/edge-on camera presets.
 - [x] Higher-contrast ray-traced disk emission with a time-varying inner-rim contribution and restrained cinematic bloom.
 - [x] Tesseract topology: 16 vertices, 32 edges, 24 square 2-faces, and 8 cubic cells.
 - [x] Six independently adjustable 4D coordinate-plane rotations, perspective projection, fixed-W projected cube, hypersphere cross-section, and separate T timeline.
