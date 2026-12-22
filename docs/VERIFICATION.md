@@ -4,7 +4,7 @@
 
 The main CI workflow validates the source with these steps:
 
-1. Install project dependencies.
+1. Install the exact dependency graph from `package-lock.json` with `npm ci` (the lockfile is committed and npm caching is enabled).
 2. Validate all extracted runtime GLSL shader pairs with `glslangValidator`.
 3. Run TypeScript type checking.
 4. Run the Vitest unit-test suite.
@@ -32,7 +32,7 @@ The disk emission samples a reduced 64 × 64 periodic 2D resistive-MHD disk-patc
 - GLSL syntax validation does not guarantee identical runtime behaviour on every WebGL driver.
 - TypeScript and unit tests do not prove visual quality, physical accuracy of every output pixel, or frame rate.
 - CI does not measure GPU memory, FPS, thermal stability, or browser visual quality on a target laptop.
-- Runtime compilation, screenshot review, context-loss recovery, and performance testing still require browser/device testing.
+- Runtime compilation, screenshot review, context-loss recovery, and performance testing still require browser/device testing. The app now pauses its animation loop on `webglcontextlost` and resumes on `webglcontextrestored`, but that recovery path has not yet been exercised on a real browser/GPU.
 
 ## Rendering presets
 
