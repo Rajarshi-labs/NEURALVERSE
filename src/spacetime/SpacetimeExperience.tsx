@@ -10,6 +10,7 @@ import { schwarzschildFragmentShader, schwarzschildVertexShader } from './Schwar
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
 import { calculateRenderSize } from './renderResolution';
+import { dampScalar } from './cameraSmoothing';
 
 type Phase = 'approach' | 'tesseract';
 
@@ -153,7 +154,7 @@ export default function SpacetimeExperience() {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.04;
     renderer.setClearColor(0x01040a, 1);
     renderer.domElement.className = 'spacetime-canvas';
     renderer.domElement.style.width = '100%';
@@ -164,7 +165,7 @@ export default function SpacetimeExperience() {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
       uYaw: { value: -0.16 },
-      uPitch: { value: 0.27 },
+      uPitch: { value: 0.46 },
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uFade: { value: 0 },
@@ -212,7 +213,7 @@ export default function SpacetimeExperience() {
     const renderPass = new RenderPass(blackHoleScene, blackHoleCamera);
     const composer = new EffectComposer(renderer);
     composer.addPass(renderPass);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.24, 0.92);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.10, 0.16, 1.18);
     composer.addPass(bloom);
     const transitionPass = new ShaderPass({
       uniforms: {
@@ -283,8 +284,11 @@ void main() {
     composer.addPass(new OutputPass());
 
     let yaw = -0.16;
-    let pitch = 0.27;
+    let pitch = 0.46;
+    let cameraYaw = yaw;
+    let cameraPitch = pitch;
     let distance = 46;
+    let cameraDistance = distance;
     let introStartedAt = performance.now();
     const introDuration = 10500;
     let introActive = true;
@@ -301,7 +305,6 @@ void main() {
 
     const setDistance = (next: number) => {
       distance = Math.max(4.25, Math.min(62, next));
-      uniforms.uDistance.value = distance;
       if (distanceReadoutRef.current) {
         distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
       }
@@ -316,9 +319,7 @@ void main() {
       introStartedAt = performance.now();
       introActive = true;
       yaw = -0.16;
-      pitch = 0.27;
-      uniforms.uYaw.value = yaw;
-      uniforms.uPitch.value = pitch;
+      pitch = 0.46;
       setDistance(46);
       nearHorizonState = false;
       setNearHorizon(false);
@@ -371,8 +372,6 @@ void main() {
       yaw -= dx * 0.0038;
       pitch = Math.max(-1.18, Math.min(1.18, pitch + dy * 0.0038));
       pointerDown = { x: event.clientX, y: event.clientY };
-      uniforms.uYaw.value = yaw;
-      uniforms.uPitch.value = pitch;
     };
     const onPointerUp = () => {
       pointerDown = null;
@@ -436,10 +435,8 @@ void main() {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
         const eased = 1 - Math.pow(1 - raw, 3);
         yaw = -0.16 + eased * 0.31;
-        pitch = 0.27 - eased * 0.075;
+        pitch = 0.46 - eased * 0.08;
         setDistance(46 - eased * 19);
-        uniforms.uYaw.value = yaw;
-        uniforms.uPitch.value = pitch;
         if (raw >= 1) introActive = false;
       }
 
@@ -448,15 +445,15 @@ void main() {
         transitionStartedAt = elapsed;
         if (stage === 'approach') {
           yaw = -0.16;
-          pitch = 0.27;
+          pitch = 0.46;
           setDistance(30);
           tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
           tesseractEntryActive = false;
           tesseractEntryStart = null;
-          bloom.strength = 0.28;
-          bloom.radius = 0.24;
-          bloom.threshold = 0.92;
+          bloom.strength = 0.10;
+          bloom.radius = 0.16;
+          bloom.threshold = 1.18;
           cinematicGradePass.uniforms.uStrength.value = 0;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
@@ -488,12 +485,15 @@ void main() {
       }
 
       if (stage === 'approach') {
+        cameraYaw = dampScalar(cameraYaw, yaw, delta, 9.0);
+        cameraPitch = dampScalar(cameraPitch, pitch, delta, 9.0);
+        cameraDistance = dampScalar(cameraDistance, distance, delta, 7.5);
         uniforms.uTime.value = elapsed;
-        uniforms.uYaw.value = yaw;
-        uniforms.uPitch.value = pitch;
-        uniforms.uDistance.value = distance;
+        uniforms.uYaw.value = cameraYaw;
+        uniforms.uPitch.value = cameraPitch;
+        uniforms.uDistance.value = cameraDistance;
         uniforms.uFade.value = 0;
-        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 512 : 320;
+        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 1024 : 512;
       } else {
         if (tesseractEntryActive && tesseractEntryStart !== null) {
           const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));

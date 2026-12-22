@@ -30,8 +30,8 @@ const float PHOTON_SPHERE = 3.0;
 const float INNER_DISK = 6.0;   // Schwarzschild ISCO: r = 6M
 const float OUTER_DISK = 24.0;
 const float CRITICAL_IMPACT = 5.196152423; // 3 * sqrt(3) * M
-const int MAX_RAY_STEPS = 512;
-const float PHI_STEP = 0.02;
+const int MAX_RAY_STEPS = 1024;
+const float PHOTON_ORBIT_U = 1.0 / 3.0;
 
 float hash31(vec3 p) {
   p = fract(p * 0.1031);
@@ -76,8 +76,10 @@ float starLayer(vec3 direction, float frequency, float threshold, float size) {
   float seed = hash31(cell);
   float radius = length(local);
   float star = (1.0 - smoothstep(size * 0.18, size, radius)) * step(threshold, seed);
-  float intensity = mix(0.42, 3.2, hash31(cell + 17.3));
-  return star * intensity;
+  float intensity = mix(0.28, 2.7, hash31(cell + 17.3));
+  float phase = hash31(cell + 31.7) * 6.2831853;
+  float twinkle = 0.88 + 0.12 * sin(uTime * (0.45 + seed * 1.2) + phase);
+  return star * intensity * twinkle;
 }
 
 vec3 skyColor(vec3 direction) {
@@ -94,12 +96,14 @@ vec3 skyColor(vec3 direction) {
   sky += vec3(0.018, 0.010, 0.027) * smoothstep(0.48, 0.82, fbm(direction * 8.7 + 4.0));
   sky += vec3(0.006, 0.014, 0.025) * smoothstep(0.45, 0.78, dust) * (1.0 - galacticBand * 0.55);
 
-  float stars = starLayer(direction, 280.0, 0.9934, 0.052);
-  stars += starLayer(direction, 650.0, 0.9973, 0.036) * 0.72;
-  stars += starLayer(direction, 1160.0, 0.9990, 0.025) * 0.48;
-  float warmStars = starLayer(direction.yzx, 430.0, 0.9984, 0.031);
-  sky += vec3(0.70, 0.82, 1.0) * stars;
-  sky += vec3(1.0, 0.57, 0.31) * warmStars * 0.46;
+  float stars = starLayer(direction, 260.0, 0.9905, 0.050);
+  stars += starLayer(direction, 610.0, 0.9964, 0.034) * 0.66;
+  stars += starLayer(direction, 1120.0, 0.9987, 0.023) * 0.42;
+  float warmStars = starLayer(direction.yzx, 390.0, 0.9978, 0.029);
+  float blueStars = starLayer(direction.zxy, 820.0, 0.9991, 0.025);
+  sky += vec3(0.69, 0.82, 1.0) * stars;
+  sky += vec3(1.0, 0.60, 0.39) * warmStars * 0.42;
+  sky += vec3(0.43, 0.67, 1.0) * blueStars * 0.38;
 
   float distantHaze = pow(max(0.0, 1.0 - abs(direction.y + 0.12)), 8.0);
   sky += vec3(0.010, 0.012, 0.022) * distantHaze;
@@ -127,11 +131,11 @@ vec3 positionOnOrbit(vec3 radialBasis, vec3 tangentBasis, float phi, float inver
 
 vec3 blackbodyDiskColor(float normalizedTemperature) {
   float t = clamp(normalizedTemperature, 0.0, 1.5);
-  vec3 deepRed = vec3(0.72, 0.018, 0.003);
-  vec3 orange = vec3(1.55, 0.19, 0.018);
-  vec3 gold = vec3(2.55, 0.88, 0.24);
-  vec3 hotWhite = vec3(3.25, 2.78, 2.12);
-  vec3 blueWhite = vec3(2.55, 2.95, 3.55);
+  vec3 deepRed = vec3(0.30, 0.006, 0.002);
+  vec3 orange = vec3(1.05, 0.085, 0.008);
+  vec3 gold = vec3(1.85, 0.53, 0.12);
+  vec3 hotWhite = vec3(2.45, 1.92, 1.28);
+  vec3 blueWhite = vec3(1.72, 2.08, 2.70);
   vec3 color = mix(deepRed, orange, smoothstep(0.04, 0.40, t));
   color = mix(color, gold, smoothstep(0.36, 0.74, t));
   color = mix(color, hotWhite, smoothstep(0.70, 1.00, t));
@@ -150,16 +154,30 @@ vec3 diskEmission(vec3 hit, vec3 backTraceDirection, float pixelFootprint) {
   float normalizedFlux = clamp(rawFlux / PEAK_NOVIKOV_THORNE_SHAPE, 0.0, 1.0);
   float localTemperature = pow(normalizedFlux, 0.25);
 
-  float turbulence = fbm(vec3(hit.xz * 0.70, uTime * 0.018));
-  float fineStructure = fbm(vec3(hit.xz * 1.85 + 8.4, uTime * 0.027));
+  // Advected, warped turbulence replaces repeated sine arms with irregular
+  // clumps, narrow filaments, and broken plasma lanes.
   float orbitalRate = 1.0 / pow(max(radius, INNER_DISK), 1.5);
-  float localTime = uTime * orbitalRate * 15.0;
-  float spiralA = sin(angle * 13.0 - localTime + turbulence * 6.0 + fineStructure * 2.6);
-  float spiralB = sin(angle * 27.0 - localTime * 1.42 + fineStructure * 4.4 + radius * 0.34);
-  float streams = smoothstep(-0.75, 0.78, spiralA + (turbulence - 0.48) * 1.8);
-  float knots = 0.74 + 0.26 * smoothstep(-0.5, 0.85, spiralB);
-  float diskTexture = (0.34 + 0.82 * streams) * knots;
-  diskTexture *= 0.90 + 0.10 * sin(angle * 3.0 - localTime * 0.8 + turbulence * 4.0);
+  float localTime = uTime * orbitalRate * 3.2;
+  float broadNoise = fbm(vec3(hit.xz * 0.31, uTime * 0.007));
+  float warpX = noise3(vec3(hit.xz * 0.46 + 13.2, uTime * 0.011));
+  float warpY = noise3(vec3(hit.zx * 0.46 - 7.4, -uTime * 0.009));
+  vec2 warpedDisk = hit.xz * 1.25
+    + (vec2(warpX, warpY) - 0.5) * (1.0 + 1.7 * orbitalRate);
+  float fineStructure = fbm(vec3(warpedDisk * 1.65, uTime * 0.019));
+  float microStructure = fbm(vec3(warpedDisk * 3.8 + 5.7, -uTime * 0.031));
+  float plasmaFilaments = 1.0 - smoothstep(
+    0.025,
+    0.18,
+    abs(fineStructure - (0.18 + broadNoise * 0.58))
+  );
+  float plasmaClumps = smoothstep(
+    0.27,
+    0.73,
+    broadNoise * 0.62 + fineStructure * 0.30 + microStructure * 0.08
+  );
+  float diskTexture = 0.34 + 0.82 * plasmaClumps + 0.22 * plasmaFilaments;
+  diskTexture *= 0.92 + 0.08 * microStructure;
+  diskTexture *= 0.94 + 0.06 * sin(angle * 2.0 - localTime + broadNoise * 3.0);
 
   // Circular-orbit speed measured by a local static observer in Schwarzschild:
   // beta = sqrt(M / (r - 2M)); M is one in these normalized coordinates.
@@ -236,9 +254,17 @@ vec3 traceSpacetime(
 
   for (int stepIndex = 0; stepIndex < MAX_RAY_STEPS; stepIndex++) {
     if (stepIndex >= uRayStepLimit) break;
-    vec2 nextState = integrateGeodesicRK4(state, PHI_STEP);
+    // Tighten angular integration around the unstable photon orbit. Rays
+    // far from the critical orbit take larger steps and terminate earlier.
+    float photonOrbitDistance = abs(state.x - PHOTON_ORBIT_U);
+    float stepSize = mix(
+      0.010,
+      0.028,
+      smoothstep(0.0, 0.11, photonOrbitDistance)
+    );
+    vec2 nextState = integrateGeodesicRK4(state, stepSize);
     float nextInverseRadius = nextState.x;
-    float nextPhi = phi + PHI_STEP;
+    float nextPhi = phi + stepSize;
 
     if (nextInverseRadius >= 1.0 / EVENT_HORIZON) {
       captured = true;
@@ -290,29 +316,16 @@ vec3 traceSpacetime(
   vec3 color;
   if (captured) {
     // No emitted light is assigned to the event horizon / capture region.
-    color = vec3(0.000008, 0.000012, 0.000022);
+    color = vec3(0.0);
   } else if (hitDisk) {
     color = diskColor;
   } else {
     color = skyColor(backgroundDirection);
   }
 
-  // The critical impact parameter is the apparent shadow radius. The underlying
-  // geodesics create the lensed image; this restrained term only resolves the
-  // narrow high-order ring at finite screen resolution.
-  float ringWidth = max(0.030, pixelFootprint * 1.15);
-  float criticalRing = exp(-pow((impactMass - CRITICAL_IMPACT) / ringWidth, 2.0));
-  float outsideShadow = smoothstep(
-    CRITICAL_IMPACT - pixelFootprint,
-    CRITICAL_IMPACT + pixelFootprint,
-    impactMass
-  );
-  color += vec3(1.25, 1.42, 1.62) * criticalRing * outsideShadow * (captured ? 0.0 : (escaped || hitDisk ? 0.20 : 0.34));
-
-  float photonShell = exp(-pow((1.0 / max(state.x, 1e-5) - PHOTON_SPHERE) / 0.32, 2.0));
-  if (!captured && !hitDisk && !escaped) {
-    color += vec3(0.09, 0.12, 0.18) * photonShell * 0.12;
-  }
+  // No circular halo is painted over the image. The narrow photon-ring
+  // structure is produced by rays that spend a long time near r = 3M and
+  // resolve higher-order, gravitationally lensed views of the emitting disk.
   return color;
 }
 
@@ -336,7 +349,8 @@ void main() {
   float vignette = 1.0 - smoothstep(0.24, 1.46, dot(ndc, ndc));
   color *= mix(0.52, 1.0, vignette);
   float fineGrain = hash31(vec3(gl_FragCoord.xy, 7.31)) - 0.5;
-  color += fineGrain * 0.0012;
+  float visiblePixelMask = step(1e-5, dot(color, vec3(1.0)));
+  color += fineGrain * 0.0012 * visiblePixelMask;
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
   outColor = vec4(max(color, vec3(0.0)), 1.0);
 }

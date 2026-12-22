@@ -53,10 +53,12 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildInitialInverseRadiusDerivative(5.0, inverseRadius)).toBeGreaterThan(0);
   });
 
-  it('has a 512-step cinematic ceiling and a separate balanced-mode uniform', () => {
-    expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 512;');
-    expect(schwarzschildFragmentShader).toContain('if (stepIndex >= uRayStepLimit) break;');
+  it('has an adaptive 1,024-step cinematic ceiling and a balanced-mode uniform', () => {
+    expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 1024;');
     expect(schwarzschildFragmentShader).toContain('uniform int uRayStepLimit;');
+    expect(schwarzschildFragmentShader).toContain('smoothstep(0.0, 0.11, photonOrbitDistance)');
+    expect(schwarzschildFragmentShader).toContain('      0.010,');
+    expect(schwarzschildFragmentShader).toContain('      0.028,');
   });
 
   it('applies disk temperature, Doppler beaming, and gravitational redshift', () => {
@@ -66,10 +68,25 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain('blackbodyDiskColor(localTemperature * energyShift)');
   });
 
+  it('does not draw a synthetic circular glow over the photon ring', () => {
+    expect(schwarzschildFragmentShader).not.toContain('criticalRing');
+    expect(schwarzschildFragmentShader).not.toContain('photonShell');
+    expect(schwarzschildFragmentShader).toContain('float photonOrbitDistance = abs(state.x - PHOTON_ORBIT_U);');
+  });
+
+  it('uses irregular multi-scale plasma rather than repeated sine-wave disk arms', () => {
+    expect(schwarzschildFragmentShader).toContain('float plasmaFilaments =');
+    expect(schwarzschildFragmentShader).toContain('float plasmaClumps =');
+    expect(schwarzschildFragmentShader).not.toContain('angle * 13.0');
+    expect(schwarzschildFragmentShader).not.toContain('angle * 27.0');
+  });
+
   it('does not add any emitted colour to a captured horizon ray', () => {
     expect(schwarzschildFragmentShader).toContain(
-      'color = vec3(0.000008, 0.000012, 0.000022);',
+      'color = vec3(0.0);',
     );
-    expect(schwarzschildFragmentShader).toContain('(captured ? 0.0 : (escaped || hitDisk ? 0.20 : 0.34))');
+    expect(schwarzschildFragmentShader).toContain(
+      'color += fineGrain * 0.0012 * visiblePixelMask;',
+    );
   });
 });
