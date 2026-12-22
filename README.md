@@ -28,7 +28,7 @@ The spatial model is represented as `(x, y, z, w; t)`: W is the fourth spatial c
 - Four-dimensional-to-three-dimensional perspective projection.
 - Hypersphere cross-section radius for a unit hypersphere: `r(w) = sqrt(1 - w²)`.
 - Custom GLSL ray integration for the black-hole environment.
-- Kerr frame dragging, prograde circular disk orbits, gravitational/Doppler frequency shift, repeated photon subring paths, and an evolving 2D resistive-MHD disk plasma coupled to thermal-synchrotron-inspired emission.
+- Kerr frame dragging, prograde circular disk orbits, gravitational/Doppler frequency shift, repeated photon subring paths, and an evolving 2D resistive-MHD disk-patch plasma with imposed periodic shear, coupled to thermal-synchrotron-inspired emission.
 - Camera orbit, free-flight navigation, scene transitions, and fullscreen mode.
 - Two rendering presets, including an internal cinematic target of up to **3840 × 2160**, subject to device limits.
 
@@ -104,13 +104,13 @@ The shader validation command requires `glslangValidator` from the Khronos GLSL 
 
 The **MAXIMUM 4K · KERR** preset requests an internal render target up to **3840 × 2160**, subject to the active GPU's texture, renderbuffer, and viewport limits. The Kerr shader integrates the separated radial and polar Carter equations with up to **8,192 adaptive Mino-parameter steps per pixel** in cinematic mode and up to **4,096** in balanced mode. The solver follows repeated equatorial crossings, allowing direct and higher-order disk images to form from the ray paths. Rays that hit the disk, reach the horizon, or escape terminate early. Near-critical trajectories can consume most of the step budget and lower frame rate substantially.
 
-The disk couples Kerr ray tracing to an evolving 2D resistive-MHD shearing-box simulation of vorticity and magnetic vector potential. Its density, temperature, magnetic-field and current fields feed a semi-analytic thermal-synchrotron emission and optical-depth model. This is a reduced Newtonian local-disk plasma simulation, not a full 3D GRMHD evolution in Kerr spacetime. The separate 4D hypersphere volume shader uses **72 samples per ray**; that count does not describe the Kerr ray tracer. Use BALANCED mode on 4 GB GPUs. The 4K value is an internal render-target ceiling, not native monitor output or a guaranteed real-time frame rate.
+The disk couples Kerr ray tracing to an evolving 2D incompressible resistive-MHD disk-patch simulation of vorticity and magnetic vector potential, with periodic boundaries and a smooth imposed shear profile. Its density, temperature, magnetic-field and current fields feed a semi-analytic thermal-synchrotron emission and optical-depth model. This is a reduced Newtonian local-disk plasma simulation, not a full 3D GRMHD evolution in Kerr spacetime. The separate 4D hypersphere volume shader uses **72 samples per ray**; that count does not describe the Kerr ray tracer. Use BALANCED mode on 4 GB GPUs. The 4K value is an internal render-target ceiling, not native monitor output or a guaranteed real-time frame rate.
 
 ## Scientific scope and limitations
 
 NEURALVERSE is an interactive scientific-fiction visualization, not a validated astrophysics simulator.
 
-- The black-hole scene integrates Kerr null geodesics with Carter constants and a spin-dependent prograde ISCO. Disk emissivity is coupled to a reduced 2D resistive-MHD shearing-box simulation, then rendered with a semi-analytic thermal-synchrotron and optical-depth model. The plasma solver is Newtonian and local; it is not a full 3D GRMHD evolution in Kerr spacetime, a polarized radiative-transfer solver, or the proprietary DNGR renderer used for *Interstellar*.
+- The black-hole scene integrates Kerr null geodesics with Carter constants and a spin-dependent prograde ISCO. Disk emissivity is coupled to a reduced 2D resistive-MHD disk-patch simulation with imposed periodic shear, then rendered with a semi-analytic thermal-synchrotron and optical-depth model. The plasma solver is Newtonian and local; it is not a full 3D GRMHD evolution in Kerr spacetime, a polarized radiative-transfer solver, or the proprietary DNGR renderer used for *Interstellar*.
 - A 2D display cannot show four spatial dimensions directly. The fourth coordinate is represented through mathematical rotations, projections, and cross-sections.
 - T is an authored event-state parameter, not a physical time-travel mechanism.
 - Shader compilation and CI success do not prove identical output across browsers, GPUs, and graphics drivers.
