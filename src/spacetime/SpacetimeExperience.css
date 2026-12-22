@@ -1062,3 +1062,30 @@
   .spacetime-science-facts { padding: 9px; gap: 8px; }
   .spacetime-science-facts strong { font-size: 10px; }
 }
+
+
+.spacetime-axis-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0 2px;
+  border-top: 1px solid rgba(157, 190, 191, .12);
+}
+.spacetime-axis-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(194, 211, 207, .72);
+  font: 6px ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .1em;
+}
+.spacetime-axis-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+.spacetime-axis-legend .axis-x { color: #e77878; background: #e77878; }
+.spacetime-axis-legend .axis-y { color: #83c89a; background: #83c89a; }
+.spacetime-axis-legend .axis-z { color: #83b9ef; background: #83b9ef; }
+.spacetime-axis-legend .axis-w { color: #e6bd86; background: #e6bd86; }
