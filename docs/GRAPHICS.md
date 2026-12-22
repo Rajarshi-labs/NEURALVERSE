@@ -20,6 +20,10 @@ The integrator advances the second-order Mino-parameter system derived from `(dr
 
 The outer horizon is `r+ = 1 + sqrt(1-a²)`. The prograde ISCO is computed from the standard Kerr circular-orbit expression and changes with spin; the disk inner edge therefore moves inward relative to the Schwarzschild value as prograde spin increases. The disk orbital angular velocity is `Ω = 1/(r^(3/2)+a)`. Emitted disk intensity is shifted using the circular emitter's four-velocity and `g = 1/[uᵗ(1-Ωλ)]`, with an approximate bolometric `g⁴` scaling.
 
+The live Kerr panel exposes dimensionless spin `a*`, observer inclination, and a disk-radiance multiplier. The horizon and prograde ISCO readouts are recalculated from the selected spin. FACE-ON, CINEMATIC and EDGE-ON presets reposition the observer; free drag remains available. The radiance multiplier is an artistic exposure control applied to the local disk emission, not an extra physical parameter or a change to the geodesic equations. A narrow, time-varying inner-rim emissivity term increases visible structure near the ISCO; it remains attached to the ray-traced disk intersection rather than adding a screen-space ring.
+
+Kerr output uses a restrained bloom pass so the disk's high-energy structures remain distinguishable from the dark capture region. The scene's background and star field are independently visible when rays escape to infinity; bloom is not intended to fabricate a photon ring.
+
 ## Higher-order disk images
 
 The ray tracer detects every equatorial-plane crossing along the backward null geodesic. Crossings inside the central disk cavity do not terminate the ray; tracing continues until the ray intersects the emitting disk, reaches the outer horizon, escapes to the background sky, or exhausts its finite integration budget. This makes direct and higher-order lensed disk images possible from the actual Kerr trajectory, rather than painting a synthetic circular photon ring.
@@ -34,7 +38,7 @@ The Kerr shader samples that evolving local plasma state at the geodesic disk-em
 
 ## Four-dimensional environment
 
-The tesseract is defined in four coordinates and rotated across all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW. The transformed points are projected into 3D.
+The tesseract is defined in four coordinates and rotated across all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW. Each plane has an independent user-controlled angular offset, composed with the animated T-dependent rotation before projection into 3D. The projected 1-skeleton contains 16 vertices and 32 edges. An optional 2-face layer displays all 24 square faces, while the fixed-W slice is also shown as a distinct projected 3D cube whose vertices and edges respond to the W slider. These are geometric construction layers, not extra dimensions rendered literally in three-dimensional space.
 
 A unit 4D hypersphere satisfies:
 
@@ -42,13 +46,13 @@ A unit 4D hypersphere satisfies:
 x^2+y^2+z^2+w^2=1
 \]
 
-At a fixed W-coordinate, the visible 3D cross-section has radius:
+At a fixed W-coordinate, the visible 3D cross-section of the unit hypersphere has radius:
 
 \[
 r(w)=\sqrt{1-w^2}.
 \]
 
-T is a separate parameter controlling the selected geometric state. The displayed corridor, projection, and cross-section are visualization methods; they do not make a fourth spatial direction directly visible to a physical display.
+The W-slice cube and hypersphere are complementary views: the cube exposes the projected topology at the selected coordinate, while the shader-rendered hypersphere shows the smooth volumetric field. Vertices, edges, 2-faces and the W-slice cage can be toggled independently. Presets provide pure, dual-plane and multi-plane rotation starting points. T is a separate parameter controlling the selected temporal geometric state. The displayed corridor, projection, and cross-section are visualization methods; they do not make a fourth spatial direction directly visible to a physical display.
 
 ## Performance policy
 
