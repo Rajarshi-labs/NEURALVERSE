@@ -1,25 +1,36 @@
 # Graphics and numerical methods
 
-## Black-hole environment
+## Kerr black-hole environment
 
-The black-hole environment uses Three.js `WebGLRenderer` and a GLSL 3.0 full-screen fragment shader. Each output fragment constructs its own camera ray and traces it backward through the Schwarzschild spacetime. The ray is evolved in its orbital plane using the dimensionless inverse radius `U = M/r` and the null-geodesic equation:
+The black-hole environment uses a GLSL 3.0 full-screen fragment shader. Every output fragment constructs a camera ray and derives its conserved Kerr photon quantities from a local zero-angular-momentum-observer (ZAMO) tetrad. The ray is then integrated in Boyer–Lindquist coordinates using the separable Carter equations, with mass normalized to `M = 1` and photon energy normalized to one.
 
-`d²U/dφ² + U = 3U²`
+The conserved screen-ray quantities are the axial impact parameter `λ = Lz/E` and Carter parameter `η = Q/E²`. The radial and polar potentials are:
 
-A fourth-order Runge-Kutta integrator advances the orbit. A ray is classified by its path: it is captured at the event horizon, intersects the equatorial accretion disk, or escapes to the background sky. The adaptive integrator uses up to 4,096 steps in cinematic mode and 1,536 in balanced mode, reducing the angular step near the unstable photon orbit and terminating rays early when they hit the disk or escape. Pixels whose footprint overlaps the critical shadow boundary receive four additional subpixel geodesic samples. It resolves the principal lensed image and near-critical photon-ring structure; it does not calculate an infinite sequence of subrings.
+\[
+R(r) = [r^2+a^2-a\lambda]^2
+-\Delta[(\lambda-a)^2+\eta],
+\quad \Delta=r^2-2r+a^2
+\]
 
-The non-spinning Schwarzschild radii are kept distinct:
+\[
+\Theta(\theta)=\eta+a^2\cos^2\theta-\lambda^2\cot^2\theta.
+\]
 
-- Event horizon: `r = 2M`.
-- Photon sphere: `r = 3M`.
-- Innermost stable circular orbit (ISCO) and inner thin-disk edge: `r = 6M`.
-- Critical impact parameter / apparent shadow radius: `b = 3√3 M` (approximately `5.196M`).
+The integrator advances the second-order Mino-parameter system derived from `(dr/dγ)² = R` and `(dθ/dγ)² = Θ` using fourth-order Runge–Kutta. The azimuthal coordinate is integrated alongside the radial and polar states. The observer frame includes Kerr lapse, frame dragging, and the local azimuthal basis. The default spin is `a* = 0.94`, with the supported shader range bounded below extremality at 0.998.
 
-The disk uses a normalized thin-disk temperature profile, a blackbody-inspired colour ramp, circular-orbit Doppler beaming, and Schwarzschild gravitational redshift. The combined energy shift modulates the disk spectrum and approximate bolometric intensity as `g⁴`. A procedural texture adds turbulent streams and time variation; it is not a magnetohydrodynamic plasma simulation.
+The outer horizon is `r+ = 1 + sqrt(1-a²)`. The prograde ISCO is computed from the standard Kerr circular-orbit expression and changes with spin; the disk inner edge therefore moves inward relative to the Schwarzschild value as prograde spin increases. The disk orbital angular velocity is `Ω = 1/(r^(3/2)+a)`. Emitted disk intensity is shifted using the circular emitter's four-velocity and `g = 1/[uᵗ(1-Ωλ)]`, with an approximate bolometric `g⁴` scaling.
 
-The camera shader computes one primary ray for every output fragment (screen pixel). `fwidth`-based pixel-footprint filtering handles ordinary boundaries. In cinematic mode, pixels whose footprint overlaps the critical shadow edge are refined with four additional subpixel geodesic rays. Cinematic mode allows up to 4,096 adaptive integration steps; balanced mode uses up to 1,536. A synthetic circular ring overlay is intentionally omitted: the photon-ring structure must emerge from near-critical geodesics and the lensed disk image.
+## Higher-order disk images
 
-This is a Schwarzschild thin-disk visualization, not a Kerr renderer. It does not yet include frame dragging, spin-dependent ISCO shifts, GRMHD plasma dynamics, polarized radiative transfer, or the full set of higher-order photon subrings. It is not a reproduction of the film's DNGR renderer.
+The ray tracer detects every equatorial-plane crossing along the backward null geodesic. Crossings inside the central disk cavity do not terminate the ray; tracing continues until the ray intersects the emitting disk, reaches the outer horizon, escapes to the background sky, or exhausts its finite integration budget. This makes direct and higher-order lensed disk images possible from the actual Kerr trajectory, rather than painting a synthetic circular photon ring.
+
+The shader currently caps the integration at 8,192 Mino steps in cinematic mode, 4,096 in balanced mode, and 24 equatorial crossings. It can therefore resolve a finite set of near-critical image paths; it does not claim to render an infinite hierarchy of subrings. Rays that remain trapped after exhausting the budget are left dark instead of receiving an artificial halo.
+
+## Magnetized accretion-flow emission
+
+The disk uses a time-dependent semi-analytic plasma prescription. It includes a radius-dependent electron density and temperature, differential orbital shear, turbulent clumping and filaments, toroidal/poloidal magnetic-loop structure, a normalized plasma-beta relation, an approximate thermal synchrotron spectrum, and a finite-thickness optical-depth/source-function blend. The emitter's orbital velocity, gravitational redshift, and viewing-direction effects influence the observed colour and intensity.
+
+This is more physically structured than a decorative sine-wave disk, but it is not a numerical 3D general-relativistic magnetohydrodynamic (GRMHD) evolution. The density, velocity and magnetic fields are prescribed analytic/noise fields rather than evolved from the full relativistic MHD conservation equations. The shader also does not solve polarized radiative transfer, Faraday rotation/conversion, or self-consistent electron thermodynamics. A genuine GRMHD image pipeline would normally evolve a 3D flow separately and ray-trace radiative transfer through simulation snapshots.
 
 ## Four-dimensional environment
 
@@ -27,25 +38,29 @@ The tesseract is defined in four coordinates and rotated across all six coordina
 
 A unit 4D hypersphere satisfies:
 
-`x² + y² + z² + w² = 1`
+\[
+x^2+y^2+z^2+w^2=1
+\]
 
 At a fixed W-coordinate, the visible 3D cross-section has radius:
 
-`r(w) = sqrt(1 - w²)`
+\[
+r(w)=\sqrt{1-w^2}.
+\]
 
 T is a separate parameter controlling the selected geometric state. The displayed corridor, projection, and cross-section are visualization methods; they do not make a fourth spatial direction directly visible to a physical display.
 
 ## Performance policy
 
-- Keep ray-tracing resolution bounded and profile on real hardware.
-- Tune integration steps and shader arithmetic against measured frame time.
-- Use buffered or instanced geometry for repeated structures.
-- Avoid unbounded per-frame allocations.
-- Dispose renderer resources, geometry, materials, controls, observers, and event listeners.
-- Do not promise a fixed FPS or VRAM budget until measured on defined hardware.
+- Keep the internal render target bounded by the active GPU's texture, renderbuffer and viewport limits.
+- Tune Mino-step budgets and shader arithmetic against measured frame time.
+- Expect near-critical Kerr rays to be substantially more expensive than direct disk or sky rays.
+- Use BALANCED mode on lower-memory GPUs; 4K cinematic mode is a high-cost render target.
+- Avoid unbounded per-frame allocations and dispose renderer resources, geometry, materials, controls, observers and event listeners.
+- Do not promise a fixed FPS, VRAM budget or visual parity until measured on defined hardware.
 
 ## Verification policy
 
-The repository's validation pipeline runs `glslangValidator` on extracted named and inline GLSL shader pairs, then performs TypeScript checking, unit tests, and a Vite production build.
+The validation pipeline runs `glslangValidator` on extracted named and inline GLSL shader pairs, then performs TypeScript checking, unit tests and a Vite production build. Tests cover Kerr horizon and ISCO limits, local tetrad-to-Carter constant conversion, separated radial/polar potential consistency, finite RK4 integration, repeated equatorial disk crossings and plasma-model code paths.
 
-The GLSL validator checks shader syntax in its own compiler environment. It does not replace runtime compilation in the target browser, WebGL driver compatibility testing, visual review, context-loss testing, or performance/thermal measurement.
+Shader syntax checks do not replace runtime compilation on every browser/WebGL driver, visual review, context-loss testing or GPU performance/thermal measurement.
