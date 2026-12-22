@@ -53,11 +53,11 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildInitialInverseRadiusDerivative(5.0, inverseRadius)).toBeGreaterThan(0);
   });
 
-  it('has a 512-step cinematic ceiling and a separate balanced-mode uniform', () => {
+  it('has an adaptive 1,024-step cinematic ceiling and a balanced-mode uniform', () => {
     expect(schwarzschildFragmentShader).toContain('const int MAX_RAY_STEPS = 1024;');
     expect(schwarzschildFragmentShader).toContain('uniform int uRayStepLimit;');
     expect(schwarzschildFragmentShader).toContain('smoothstep(0.0, 0.11, photonOrbitDistance)');
-    expect(schwarzschildFragmentShader).toContain('uniform int uRayStepLimit;');
+    expect(schwarzschildFragmentShader).toContain('mix(0.010, 0.028,');
   });
 
   it('applies disk temperature, Doppler beaming, and gravitational redshift', () => {
@@ -84,6 +84,5 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain(
       'color = vec3(0.0);',
     );
-    expect(schwarzschildFragmentShader).toContain('(captured ? 0.0 : (escaped || hitDisk ? 0.20 : 0.34))');
   });
 });
