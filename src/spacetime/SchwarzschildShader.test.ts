@@ -85,5 +85,8 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain(
       'color = vec3(0.0);',
     );
+    expect(schwarzschildFragmentShader).toContain(
+      'color += fineGrain * 0.0012 * visiblePixelMask;',
+    );
   });
 });
