@@ -115,7 +115,9 @@ describe('Kerr GPU ray tracer', () => {
     expect(kerrFragmentShader).toContain('float isco = kerrIsco(a);');
   });
 
-  it('models time-dependent density, temperature, magnetic field and synchrotron emission', () => {
+  it('samples the evolving MHD shearing-box state in the relativistic disk emission', () => {
+    expect(kerrFragmentShader).toContain('uniform sampler2D uPlasmaTexture;');
+    expect(kerrFragmentShader).toContain('vec4 mhdState = texture(uPlasmaTexture, plasmaUv);');
     expect(kerrFragmentShader).toContain('float density = radialDensity');
     expect(kerrFragmentShader).toContain('float electronTemperature =');
     expect(kerrFragmentShader).toContain('float magneticField =');
