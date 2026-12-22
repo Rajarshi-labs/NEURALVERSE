@@ -65,7 +65,7 @@ describe('Schwarzschild ray marcher', () => {
     expect(schwarzschildFragmentShader).toContain('float gravitationalFactor = sqrt');
     expect(schwarzschildFragmentShader).toContain('float dopplerFactor = 1.0 /');
     expect(schwarzschildFragmentShader).toContain('float relativisticBrightness = pow(energyShift, 4.0);');
-    expect(schwarzschildFragmentShader).toContain('blackbodyDiskColor(localTemperature * energyShift)');
+    expect(schwarzschildFragmentShader).toContain('blackbodyDiskColor(localTemperature * energyShift * temperatureVariation)');
   });
 
   it('does not draw a synthetic circular glow over the photon ring', () => {
