@@ -341,7 +341,7 @@ void main() {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
       const useCinematicTarget = cinematicQualityRef.current;
-      // Render in drawing-buffer pixels, with the 8K target capped by the
+      // Render in drawing-buffer pixels, with the 4K target capped by the
       // dimensions supported by the active GPU.
       const renderSize = calculateRenderSize(
         width,
