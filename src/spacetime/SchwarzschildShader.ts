@@ -30,7 +30,7 @@ const float PHOTON_SPHERE = 3.0;
 const float INNER_DISK = 6.0;   // Schwarzschild ISCO: r = 6M
 const float OUTER_DISK = 24.0;
 const float CRITICAL_IMPACT = 5.196152423; // 3 * sqrt(3) * M
-const int MAX_RAY_STEPS = 1024;
+const int MAX_RAY_STEPS = 4096;
 const float PHOTON_ORBIT_U = 1.0 / 3.0;
 
 float hash31(vec3 p) {
@@ -158,26 +158,48 @@ vec3 diskEmission(vec3 hit, vec3 backTraceDirection, float pixelFootprint) {
   // clumps, narrow filaments, and broken plasma lanes.
   float orbitalRate = 1.0 / pow(max(radius, INNER_DISK), 1.5);
   float localTime = uTime * orbitalRate * 3.2;
-  float broadNoise = fbm(vec3(hit.xz * 0.31, uTime * 0.007));
-  float warpX = noise3(vec3(hit.xz * 0.46 + 13.2, uTime * 0.011));
-  float warpY = noise3(vec3(hit.zx * 0.46 - 7.4, -uTime * 0.009));
-  vec2 warpedDisk = hit.xz * 1.25
-    + (vec2(warpX, warpY) - 0.5) * (1.0 + 1.7 * orbitalRate);
-  float fineStructure = fbm(vec3(warpedDisk * 1.65, uTime * 0.019));
-  float microStructure = fbm(vec3(warpedDisk * 3.8 + 5.7, -uTime * 0.031));
-  float plasmaFilaments = 1.0 - smoothstep(
-    0.025,
-    0.18,
-    abs(fineStructure - (0.18 + broadNoise * 0.58))
+  // Differential rotation shears the turbulence into broken, non-repeating
+  // spiral lanes. Log-radius coordinates keep the structure legible across
+  // the inner and outer disk instead of stretching one noise scale everywhere.
+  float broadNoise = fbm(vec3(hit.xz * 0.24, uTime * 0.005));
+  float warpX = noise3(vec3(hit.xz * 0.52 + 13.2, uTime * 0.011));
+  float warpY = noise3(vec3(hit.zx * 0.52 - 7.4, -uTime * 0.009));
+  vec2 warpedDisk = hit.xz * 1.42
+    + (vec2(warpX, warpY) - 0.5) * (1.0 + 2.0 * orbitalRate);
+  float fineStructure = fbm(vec3(warpedDisk * 2.0, uTime * 0.019));
+  float microStructure = fbm(vec3(warpedDisk * 5.1 + 5.7, -uTime * 0.031));
+  float highFrequency = noise3(vec3(warpedDisk * 11.5 - 2.4, uTime * 0.043));
+  float logarithmicRadius = log(max(radius, INNER_DISK) / INNER_DISK);
+  float spiralPhase = angle + 2.35 * logarithmicRadius - localTime;
+  float spiralNoise = fbm(vec3(
+    logarithmicRadius * 7.0,
+    spiralPhase * 8.0,
+    uTime * 0.017
+  ));
+  float turbulentFilaments = 1.0 - smoothstep(
+    0.018,
+    0.135,
+    abs(spiralNoise - (0.20 + broadNoise * 0.56))
   );
-  float plasmaClumps = smoothstep(
-    0.27,
-    0.73,
-    broadNoise * 0.62 + fineStructure * 0.30 + microStructure * 0.08
+  float turbulentClumps = smoothstep(
+    0.25,
+    0.72,
+    broadNoise * 0.56 + fineStructure * 0.29
+      + microStructure * 0.10 + highFrequency * 0.05
   );
-  float diskTexture = 0.34 + 0.82 * plasmaClumps + 0.22 * plasmaFilaments;
-  diskTexture *= 0.92 + 0.08 * microStructure;
-  diskTexture *= 0.94 + 0.06 * sin(angle * 2.0 - localTime + broadNoise * 3.0);
+  float plasmaFilaments = max(
+    1.0 - smoothstep(
+      0.025,
+      0.16,
+      abs(fineStructure - (0.16 + broadNoise * 0.58))
+    ),
+    turbulentFilaments * 0.86
+  );
+  float plasmaClumps = turbulentClumps;
+  float diskTexture = 0.22 + 0.78 * plasmaClumps + 0.38 * plasmaFilaments;
+  diskTexture *= 0.72 + 0.44 * microStructure;
+  diskTexture *= 0.86 + 0.28 * highFrequency;
+  diskTexture *= 0.90 + 0.10 * sin(spiralPhase * 1.7 + broadNoise * 3.0);
 
   // Circular-orbit speed measured by a local static observer in Schwarzschild:
   // beta = sqrt(M / (r - 2M)); M is one in these normalized coordinates.
@@ -195,8 +217,10 @@ vec3 diskEmission(vec3 hit, vec3 backTraceDirection, float pixelFootprint) {
   float outerEdge = 1.0 - smoothstep(OUTER_DISK - pixelFootprint, OUTER_DISK + pixelFootprint, radius);
   float relativisticBrightness = pow(energyShift, 4.0);
   float intensity = normalizedFlux * diskTexture * innerEdge * outerEdge * relativisticBrightness * 1.55;
-  vec3 spectrum = blackbodyDiskColor(localTemperature * energyShift);
-  return spectrum * intensity;
+  float temperatureVariation = 0.92 + 0.16 * plasmaClumps + 0.08 * plasmaFilaments;
+  vec3 spectrum = blackbodyDiskColor(localTemperature * energyShift * temperatureVariation);
+  float angularEmission = 0.78 + 0.22 * sqrt(max(abs(backTraceDirection.y), 0.04));
+  return spectrum * intensity * angularEmission;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect) {
@@ -258,9 +282,9 @@ vec3 traceSpacetime(
     // far from the critical orbit take larger steps and terminate earlier.
     float photonOrbitDistance = abs(state.x - PHOTON_ORBIT_U);
     float stepSize = mix(
-      0.010,
-      0.028,
-      smoothstep(0.0, 0.11, photonOrbitDistance)
+      0.004,
+      0.024,
+      smoothstep(0.0, 0.12, photonOrbitDistance)
     );
     vec2 nextState = integrateGeodesicRK4(state, stepSize);
     float nextInverseRadius = nextState.x;
@@ -345,6 +369,34 @@ void main() {
   float impactParameter = length(cross(rayOrigin, direction)) / observerMetricFactor;
   float pixelFootprint = max(fwidth(impactParameter / uMass), 0.004);
   vec3 color = traceSpacetime(rayOrigin, direction, impactParameter, pixelFootprint);
+
+  // The shadow boundary is the most sensitive part of the image. Supersample
+  // only pixels whose footprint overlaps the Schwarzschild critical impact
+  // parameter, keeping the extra ray cost confined to the photon-ring edge.
+  float criticalDistance = abs(impactParameter / uMass - CRITICAL_IMPACT);
+  if (criticalDistance <= max(pixelFootprint * 1.2, 0.0025)) {
+    vec2 sampleOffsets[4] = vec2[4](
+      vec2(-1.0, -1.0),
+      vec2(1.0, -1.0),
+      vec2(-1.0, 1.0),
+      vec2(1.0, 1.0)
+    );
+    vec2 subpixel = 1.0 / uResolution;
+    vec3 refinedColor = vec3(0.0);
+    for (int sampleIndex = 0; sampleIndex < 4; sampleIndex++) {
+      vec2 sampleNdc = ndc + sampleOffsets[sampleIndex] * subpixel;
+      vec3 sampleDirection = cameraRay(sampleNdc, aspect);
+      float sampleImpactParameter = length(cross(rayOrigin, sampleDirection))
+        / observerMetricFactor;
+      refinedColor += traceSpacetime(
+        rayOrigin,
+        sampleDirection,
+        sampleImpactParameter,
+        pixelFootprint
+      );
+    }
+    color = refinedColor * 0.25;
+  }
 
   float vignette = 1.0 - smoothstep(0.24, 1.46, dot(ndc, ndc));
   color *= mix(0.52, 1.0, vignette);

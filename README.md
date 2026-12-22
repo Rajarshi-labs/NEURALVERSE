@@ -15,7 +15,7 @@
 
 NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines three connected elements:
 
-1. **Black-hole approach** — a real-time, per-pixel Schwarzschild ray tracer with a true capture shadow, geodesically lensed disk images, and a naturally resolved near-critical photon-ring structure.
+1. **Black-hole approach** — a real-time, per-pixel Schwarzschild ray tracer with a true capture shadow, geodesically lensed disk images, and adaptively supersampled near-critical photon-ring detail.
 2. **Four-dimensional spatial environment** — a tesseract-based scene with six independent 4D rotation planes, perspective projection, and an interactive W-coordinate hypersphere cross-section.
 3. **Temporal evolution** — a separate T parameter that lets the viewer scrub, play, and pause deterministic geometric states.
 
@@ -104,7 +104,7 @@ The shader validation command requires `glslangValidator` from the Khronos GLSL 
 
 ## Rendering and performance
 
-The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**, subject to the active GPU's texture, renderbuffer, and viewport limits. The black-hole shader traces up to **1,024 adaptive Schwarzschild-geodesic integration steps per pixel** in this mode, concentrating smaller steps near the photon orbit. **BALANCED** uses a lower internal render target and up to **512 steps per pixel**. Rays that hit the disk or escape early terminate before reaching the limit. Both modes retain one camera ray per output fragment; edge transitions are filtered using the pixel footprint.
+The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**, subject to the active GPU's texture, renderbuffer, and viewport limits. The black-hole shader allows up to **4,096 adaptive Schwarzschild-geodesic integration steps per pixel** in this mode, concentrating smaller steps near the photon orbit and using four additional subpixel rays only along the critical shadow edge. **BALANCED** uses a lower internal render target and up to **1,536 steps per pixel**. Rays that hit the disk or escape early terminate before reaching the limit. The renderer traces one primary camera ray per output fragment. In cinematic mode, pixels overlapping the critical shadow boundary receive four additional subpixel geodesic samples.
 
 The separate 4D hypersphere volume shader uses **72 samples per ray**. That count does not describe the black-hole ray tracer. High render targets multiply pixel work and post-processing memory use. Start with BALANCED on lower-memory GPUs and move to MAXIMUM 8K only when the GPU has sufficient headroom. The 8K value is an internal target ceiling, not native display output or a guaranteed real-time frame rate.
 

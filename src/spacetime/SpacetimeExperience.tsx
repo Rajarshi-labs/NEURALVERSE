@@ -165,11 +165,11 @@ export default function SpacetimeExperience() {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
       uYaw: { value: -0.16 },
-      uPitch: { value: 0.46 },
+      uPitch: { value: 0.72 },
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uFade: { value: 0 },
-      uRayStepLimit: { value: 512 },
+      uRayStepLimit: { value: 4096 },
     };
 
     const blackHoleScene = new THREE.Scene();
@@ -284,7 +284,7 @@ void main() {
     composer.addPass(new OutputPass());
 
     let yaw = -0.16;
-    let pitch = 0.46;
+    let pitch = 0.72;
     let cameraYaw = yaw;
     let cameraPitch = pitch;
     let distance = 46;
@@ -319,7 +319,7 @@ void main() {
       introStartedAt = performance.now();
       introActive = true;
       yaw = -0.16;
-      pitch = 0.46;
+      pitch = 0.72;
       setDistance(46);
       nearHorizonState = false;
       setNearHorizon(false);
@@ -435,7 +435,7 @@ void main() {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
         const eased = 1 - Math.pow(1 - raw, 3);
         yaw = -0.16 + eased * 0.31;
-        pitch = 0.46 - eased * 0.08;
+        pitch = 0.72 - eased * 0.09;
         setDistance(46 - eased * 19);
         if (raw >= 1) introActive = false;
       }
@@ -445,7 +445,7 @@ void main() {
         transitionStartedAt = elapsed;
         if (stage === 'approach') {
           yaw = -0.16;
-          pitch = 0.46;
+          pitch = 0.72;
           setDistance(30);
           tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
@@ -493,7 +493,7 @@ void main() {
         uniforms.uPitch.value = cameraPitch;
         uniforms.uDistance.value = cameraDistance;
         uniforms.uFade.value = 0;
-        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 1024 : 512;
+        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 4096 : 1536;
       } else {
         if (tesseractEntryActive && tesseractEntryStart !== null) {
           const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));
