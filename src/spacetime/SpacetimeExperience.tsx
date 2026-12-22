@@ -68,6 +68,7 @@ export default function SpacetimeExperience() {
   const [timePlaying, setTimePlaying] = useState(true);
   const [nearHorizon, setNearHorizon] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [cinematicQuality, setCinematicQuality] = useState(true);
   const [insideVolume, setInsideVolume] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -444,6 +445,7 @@ void main() {
     let transitionStartedAt: number | null = null;
     let pointerDown: { x: number; y: number } | null = null;
     let raf = 0;
+    let contextLost = false;
     const clock = new THREE.Clock();
     let nearHorizonState = false;
     let phaseAtLastRender: Phase = 'approach';
@@ -602,6 +604,7 @@ void main() {
     resize();
 
     const animate = () => {
+      if (contextLost) return;
       raf = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
@@ -743,6 +746,21 @@ void main() {
         setGraphicsError(true);
       }
     };
+    const onWebGLContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(raf);
+      setContextLost(true);
+    };
+    const onWebGLContextRestored = () => {
+      contextLost = false;
+      setContextLost(false);
+      setGraphicsError(false);
+      resize();
+      raf = requestAnimationFrame(animate);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onWebGLContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onWebGLContextRestored, false);
     raf = requestAnimationFrame(animate);
 
     return () => {
@@ -754,6 +772,8 @@ void main() {
       resizeSceneRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onWebGLContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', onWebGLContextRestored, false);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -781,13 +801,19 @@ void main() {
           <button className="spacetime-restart" onClick={restartExperience}>RESTART EXPERIENCE</button>
         </div>
       )}
+      {contextLost && (
+        <div className="spacetime-error" role="alert">
+          <strong>GRAPHICS CONTEXT LOST</strong>
+          <span>The browser or GPU reset WebGL. NEURALVERSE will resume automatically if the browser restores the graphics context.</span>
+        </div>
+      )}
       <div className="spacetime-grain" aria-hidden="true" />
       <header className="spacetime-top">
         <button className="spacetime-wordmark" onClick={restartExperience} aria-label="Restart NEURALVERSE journey">
           <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'KERR SPACETIME / SPIN a* = 0.94' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
+          {phase === 'approach' ? `KERR SPACETIME / SPIN a* = ${kerrSpin.toFixed(3)}` : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
           <button
@@ -799,7 +825,7 @@ void main() {
           >
             <Info size={15} />
           </button>
-          <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
+          <span className="spacetime-live"><i />{phase === 'approach' ? 'KERR LENSING LIVE' : 'TESSERACT FIELD'}</span>
           <button
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
@@ -831,7 +857,7 @@ void main() {
       {phase === 'approach' && (
         <div className="spacetime-near-field">
           <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>46.0 M</strong></div>
-          {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>CROSS THE HORIZON <b>↗</b></button>}
+          {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>ENTER THE 4D FIELD <b>↗</b></button>}
         </div>
       )}
 
@@ -1088,7 +1114,7 @@ void main() {
             <>
               <span>DRAG <b>ORBIT</b></span><i />
               <span>SCROLL <b>APPROACH</b></span><i />
-              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'CROSS' : 'APPROACH THE HORIZON'}</b></span>
+              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'ENTER 4D FIELD' : 'APPROACH THE BLACK HOLE'}</b></span>
             </>
           ) : (
             <>
