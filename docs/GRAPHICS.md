@@ -6,7 +6,7 @@ The black-hole environment uses Three.js `WebGLRenderer` and a GLSL 3.0 full-scr
 
 `d²U/dφ² + U = 3U²`
 
-A fourth-order Runge-Kutta integrator advances the orbit. A ray is classified by its path: it is captured at the event horizon, intersects the equatorial accretion disk, or escapes to the background sky. The adaptive integrator uses up to 1,024 steps in cinematic mode and 512 in balanced mode, reducing the angular step near the unstable photon orbit and terminating rays early when they hit the disk or escape. It resolves the principal lensed image and near-critical photon-ring structure; it does not calculate an infinite sequence of subrings.
+A fourth-order Runge-Kutta integrator advances the orbit. A ray is classified by its path: it is captured at the event horizon, intersects the equatorial accretion disk, or escapes to the background sky. The adaptive integrator uses up to 4,096 steps in cinematic mode and 1,536 in balanced mode, reducing the angular step near the unstable photon orbit and terminating rays early when they hit the disk or escape. Pixels whose footprint overlaps the critical shadow boundary receive four additional subpixel geodesic samples. It resolves the principal lensed image and near-critical photon-ring structure; it does not calculate an infinite sequence of subrings.
 
 The non-spinning Schwarzschild radii are kept distinct:
 
@@ -17,7 +17,7 @@ The non-spinning Schwarzschild radii are kept distinct:
 
 The disk uses a normalized thin-disk temperature profile, a blackbody-inspired colour ramp, circular-orbit Doppler beaming, and Schwarzschild gravitational redshift. The combined energy shift modulates the disk spectrum and approximate bolometric intensity as `g⁴`. A procedural texture adds turbulent streams and time variation; it is not a magnetohydrodynamic plasma simulation.
 
-The camera shader computes one ray for every output fragment (screen pixel). `fwidth`-based pixel-footprint filtering softens the shadow and disk boundaries without rendering a separate multi-sample ray for each pixel. Cinematic mode allows up to 1,024 adaptive integration steps; balanced mode uses up to 512. A synthetic circular ring overlay is intentionally omitted: the photon-ring structure must emerge from near-critical geodesics and the lensed disk image.
+The camera shader computes one ray for every output fragment (screen pixel). `fwidth`-based pixel-footprint filtering softens the shadow and disk boundaries without rendering a separate multi-sample ray for each pixel. Cinematic mode allows up to 4,096 adaptive integration steps and four additional subpixel rays near the critical shadow boundary; balanced mode uses up to 1,536. A synthetic circular ring overlay is intentionally omitted: the photon-ring structure must emerge from near-critical geodesics and the lensed disk image.
 
 This is a Schwarzschild thin-disk visualization, not a Kerr renderer. It does not yet include frame dragging, spin-dependent ISCO shifts, GRMHD plasma dynamics, polarized radiative transfer, or the full set of higher-order photon subrings. It is not a reproduction of the film's DNGR renderer.
 
