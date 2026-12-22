@@ -19,6 +19,7 @@ uniform float uPitch;
 uniform float uDistance;
 uniform float uSpin;
 uniform float uDiskExposure;
+uniform float uHighOrderGain;
 uniform sampler2D uPlasmaTexture;
 uniform float uFade;
 uniform int uRayStepLimit;
@@ -291,8 +292,11 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
   float finiteDiskEdge = smoothstep(isco, isco + 0.22, safeR)
     * (1.0 - smoothstep(OUTER_DISK - 2.0, OUTER_DISK, safeR));
   float highOrderTransmission = exp(-0.045 * max(0.0, crossingOrder - 1.0));
+  float highOrderWeight = smoothstep(1.0, 3.0, crossingOrder);
+  float highOrderVisibility = mix(1.0, uHighOrderGain, highOrderWeight);
   return localSpectrum * emissivity * relativisticBoost
-    * orbitalShearContrast * finiteDiskEdge * highOrderTransmission * uDiskExposure;
+    * orbitalShearContrast * finiteDiskEdge * highOrderTransmission
+    * highOrderVisibility * uDiskExposure;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect, float yaw, float pitch) {
