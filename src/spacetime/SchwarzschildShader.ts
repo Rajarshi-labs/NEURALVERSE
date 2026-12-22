@@ -349,7 +349,8 @@ void main() {
   float vignette = 1.0 - smoothstep(0.24, 1.46, dot(ndc, ndc));
   color *= mix(0.52, 1.0, vignette);
   float fineGrain = hash31(vec3(gl_FragCoord.xy, 7.31)) - 0.5;
-  color += fineGrain * 0.0012;
+  float visiblePixelMask = step(1e-5, dot(color, vec3(1.0)));
+  color += fineGrain * 0.0012 * visiblePixelMask;
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
   outColor = vec4(max(color, vec3(0.0)), 1.0);
 }
