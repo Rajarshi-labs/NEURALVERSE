@@ -1,25 +1,18 @@
 # Verification status
 
-## Current source revision
+## Automated verification
 
-- **Default branch:** `main`
-- **Current main commit:** [`d66ad1d`](https://github.com/Rajarshi-labs/NEURALVERSE/commit/d66ad1d89b25247f4817051f0f120d90c122043b)
-- **Kerr renderer implementation:** [PR #7 — Kerr spacetime and plasma emission](https://github.com/Rajarshi-labs/NEURALVERSE/pull/7)
-- **Repository maintenance:** [PR #8 — documentation and maintenance polish](https://github.com/Rajarshi-labs/NEURALVERSE/pull/8)
+The main CI workflow validates the source with these steps:
 
-## Automated checks
+1. Install project dependencies.
+2. Validate all extracted runtime GLSL shader pairs with `glslangValidator`.
+3. Run TypeScript type checking.
+4. Run the Vitest unit-test suite.
+5. Create a production Vite build.
 
-The repository-polish pull request ran the GitHub Actions CI workflow successfully on commit [`8e72b73`](https://github.com/Rajarshi-labs/NEURALVERSE/commit/8e72b73fe32c5ae52397d705cce2e6df79aa9a62):
+The TypeScript 7.1.2 upgrade initially exposed missing declarations for CSS side-effect imports. The repository now includes `src/vite-env.d.ts`, which references Vite's client types. The updated TypeScript pull request passed the full pipeline: [CI run 50980080522](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50980080522).
 
-1. Dependency installation.
-2. GLSL shader validation.
-3. TypeScript type checking.
-4. Vitest unit tests.
-5. Production Vite build.
-
-The Kerr implementation test run reported **54 tests across 7 test files**, including Kerr horizon/ISCO limits, local ZAMO-to-Carter constant conversion, separated radial and polar potentials, finite numerical integration, repeated equatorial disk crossings, and plasma-model evolution/output bounds.
-
-See [the successful repository-polish CI run](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50963850634).
+The repository-maintenance pull request also passed all checks: [CI run 50963850634](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50963850634).
 
 ## Implemented numerical model
 
@@ -38,7 +31,7 @@ The disk emission samples a reduced 64 × 64 periodic 2D resistive-MHD disk-patc
 
 - GLSL syntax validation does not guarantee identical runtime behaviour on every WebGL driver.
 - TypeScript and unit tests do not prove visual quality, physical accuracy of every output pixel, or frame rate.
-- CI does not measure GPU memory, FPS, thermal stability, or browser visual quality on the target laptop.
+- CI does not measure GPU memory, FPS, thermal stability, or browser visual quality on a target laptop.
 - Runtime compilation, screenshot review, context-loss recovery, and performance testing still require browser/device testing.
 
 ## Rendering presets
@@ -50,4 +43,6 @@ Actual drawing-buffer dimensions are capped by the active WebGL texture, renderb
 
 ## Publishing
 
-The live GitHub Pages site is served from the `gh-pages` branch. A successful source-branch CI run does not automatically publish the latest source. Rebuild and publish from the merged `main` branch using the commands in the README, then inspect the browser output.
+Merging or pushing a change to `main` triggers the **Deploy GitHub Pages** workflow. It installs dependencies, builds with the repository base path, and publishes the generated `dist/` output to `gh-pages`. The workflow can also be started manually from GitHub Actions.
+
+CI verification and visual/device verification are separate. A successful build does not prove the live GPU rendering looks correct or performs well.
