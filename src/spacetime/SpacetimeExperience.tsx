@@ -26,6 +26,7 @@ interface SavedVisualizationPreset {
   version: 1;
   kerrSpin: number;
   viewInclination: number;
+  observerDistance: number;
   diskExposure: number;
   timeSlice: number;
   eventTime: number;
@@ -41,6 +42,7 @@ function isSavedVisualizationPreset(value: unknown): value is SavedVisualization
   return item.version === 1
     && typeof item.kerrSpin === 'number' && Number.isFinite(item.kerrSpin) && item.kerrSpin >= 0 && item.kerrSpin <= 0.998
     && typeof item.viewInclination === 'number' && Number.isFinite(item.viewInclination) && item.viewInclination >= 5 && item.viewInclination <= 85
+    && typeof item.observerDistance === 'number' && Number.isFinite(item.observerDistance) && item.observerDistance >= 4.25 && item.observerDistance <= 62
     && typeof item.diskExposure === 'number' && Number.isFinite(item.diskExposure) && item.diskExposure >= 0.5 && item.diskExposure <= 3.2
     && typeof item.timeSlice === 'number' && Number.isFinite(item.timeSlice) && item.timeSlice >= -1 && item.timeSlice <= 1
     && typeof item.eventTime === 'number' && Number.isFinite(item.eventTime) && item.eventTime >= -1 && item.eventTime <= 1
@@ -69,6 +71,7 @@ export default function SpacetimeExperience() {
   const [sceneReady, setSceneReady] = useState(false);
   const [kerrSpin, setKerrSpin] = useState(0.94);
   const [viewInclination, setViewInclination] = useState(49);
+  const [observerDistance, setObserverDistance] = useState(46);
   const [diskExposure, setDiskExposure] = useState(1.65);
   const [planeRotations, setPlaneRotations] = useState<PlaneRotationOffsets>({
     ...DEFAULT_PLANE_ROTATION_OFFSETS,
@@ -94,6 +97,7 @@ export default function SpacetimeExperience() {
   const spatialViewResetRef = useRef<(() => void) | null>(null);
   const spatialViewEnterRef = useRef<((normalizedW: number) => boolean) | null>(null);
   const kerrPresetRef = useRef<((preset: 'cinematic' | 'face-on' | 'edge-on') => void) | null>(null);
+  const observerDistanceSetRef = useRef<((distance: number) => void) | null>(null);
   const kerrSpinRef = useRef(kerrSpin);
   const inclinationRef = useRef(viewInclination);
   const diskExposureRef = useRef(diskExposure);
@@ -186,6 +190,7 @@ export default function SpacetimeExperience() {
       version: 1,
       kerrSpin,
       viewInclination,
+      observerDistance,
       diskExposure,
       timeSlice,
       eventTime,
@@ -198,7 +203,7 @@ export default function SpacetimeExperience() {
     } catch {
       setPresetMessage('PRESET STORAGE IS UNAVAILABLE');
     }
-  }, [kerrSpin, viewInclination, diskExposure, timeSlice, eventTime, planeRotations, geometryLayers]);
+  }, [kerrSpin, viewInclination, observerDistance, diskExposure, timeSlice, eventTime, planeRotations, geometryLayers]);
 
   const restoreVisualizationPreset = useCallback(() => {
     try {
@@ -214,6 +219,8 @@ export default function SpacetimeExperience() {
       }
       setKerrSpin(parsed.kerrSpin);
       setViewInclination(parsed.viewInclination);
+      setObserverDistance(parsed.observerDistance);
+      observerDistanceSetRef.current?.(parsed.observerDistance);
       setDiskExposure(parsed.diskExposure);
       setTimeSlice(parsed.timeSlice);
       setEventTime(parsed.eventTime);
@@ -437,8 +444,9 @@ void main() {
     let tesseractEntryStart: number | null = null;
     let tesseractEntryActive = false;
 
-    const setDistance = (next: number) => {
+    const setDistance = (next: number, syncControl = false) => {
       distance = Math.max(4.25, Math.min(62, next));
+      if (syncControl) setObserverDistance(distance);
       if (distanceReadoutRef.current) {
         distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
       }
@@ -454,25 +462,29 @@ void main() {
       introActive = true;
       yaw = -0.16;
       pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
-      setDistance(46);
+      setDistance(46, true);
       nearHorizonState = false;
       setNearHorizon(false);
     };
     restartRef.current = resetCamera;
+    observerDistanceSetRef.current = (nextDistance) => {
+      introActive = false;
+      setDistance(nextDistance, true);
+    };
     kerrPresetRef.current = (preset) => {
       introActive = false;
       if (preset === 'face-on') {
         yaw = -0.18;
         pitch = 1.48;
-        setDistance(24);
+        setDistance(24, true);
       } else if (preset === 'edge-on') {
         yaw = -0.08;
         pitch = 0.08;
-        setDistance(25);
+        setDistance(25, true);
       } else {
         yaw = -0.16;
         pitch = Math.PI / 2 - 49 * Math.PI / 180;
-        setDistance(27);
+        setDistance(27, true);
       }
       const nextInclination = THREE.MathUtils.clamp(90 - pitch * 180 / Math.PI, 5, 85);
       inclinationRef.current = nextInclination;
@@ -536,7 +548,7 @@ void main() {
       event.preventDefault();
       if (phaseRef.current === 'approach') {
         introActive = false;
-        setDistance(distance + event.deltaY * 0.018);
+        setDistance(distance + event.deltaY * 0.018, true);
       } else {
         const forward = new THREE.Vector3();
         tesseract.camera.getWorldDirection(forward);
@@ -594,7 +606,10 @@ void main() {
         const targetPitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
         pitch = targetPitch + (1 - eased) * 0.09;
         setDistance(46 - eased * 19);
-        if (raw >= 1) introActive = false;
+        if (raw >= 1) {
+          introActive = false;
+          setDistance(27, true);
+        }
       }
 
       if (stage !== phaseAtLastRender) {
@@ -603,7 +618,7 @@ void main() {
         if (stage === 'approach') {
           yaw = -0.16;
           pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
-          setDistance(30);
+          setDistance(30, true);
           tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
           tesseractEntryActive = false;
@@ -724,6 +739,7 @@ void main() {
     return () => {
       restartRef.current = null;
       kerrPresetRef.current = null;
+      observerDistanceSetRef.current = null;
       spatialViewResetRef.current = null;
       spatialViewEnterRef.current = null;
       resizeSceneRef.current = null;
@@ -838,6 +854,22 @@ void main() {
               step="1"
               value={viewInclination}
               onChange={(event) => setViewInclination(Number(event.target.value))}
+            />
+          </label>
+          <label className="spacetime-range-control">
+            <span>OBSERVER DISTANCE <strong>{observerDistance.toFixed(1)} M</strong></span>
+            <input
+              aria-label="Observer distance in gravitational radii"
+              type="range"
+              min="4.25"
+              max="62"
+              step="0.25"
+              value={observerDistance}
+              onChange={(event) => {
+                const nextDistance = Number(event.target.value);
+                setObserverDistance(nextDistance);
+                observerDistanceSetRef.current?.(nextDistance);
+              }}
             />
           </label>
           <label className="spacetime-range-control">
