@@ -7,8 +7,8 @@ export interface RenderSize {
 }
 
 const QUALITY_LIMITS: Record<RenderQuality, { width: number; height: number; scale: number }> = {
-  cinematic: { width: 7680, height: 4320, scale: 8 },
-  balanced: { width: 2400, height: 1600, scale: 1.2 },
+  cinematic: { width: 3840, height: 2160, scale: 2 },
+  balanced: { width: 1920, height: 1080, scale: 1.0 },
 };
 
 /**

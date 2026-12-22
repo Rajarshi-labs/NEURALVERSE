@@ -50,17 +50,15 @@ The scene scales that normalized radius for composition. At the two limiting W p
 
 ## Black-hole scene
 
-The black-hole scene traces one backward light ray for each output pixel and integrates the Schwarzschild null-geodesic orbit equation in the ray's orbital plane:
+The black-hole scene traces one backward light ray for each output pixel through Kerr spacetime. Camera directions are converted into conserved photon energy, axial angular momentum and Carter constant using a local ZAMO tetrad. The ray is integrated through the separated Boyer–Lindquist radial and polar potentials with the Mino parameter. The default spin is `a* = 0.94`; the horizon and prograde ISCO are spin-dependent. The observer sees frame dragging and lensed disk emission, and the integrator keeps tracing through equatorial crossings inside the central disk cavity so higher-order disk images can form.
 
-`d²U/dφ² + U = 3U²`, where `U = M/r`.
+The disk emission is coupled to a reduced 2D incompressible resistive-MHD disk-patch simulation with periodic boundaries and smooth imposed shear. It numerically evolves vorticity and magnetic vector potential, derives local divergence-free velocity and magnetic fields, and transports density and temperature with diffusion and cooling. The GPU shader samples the evolving 64 × 64 field state (density, temperature, magnetic magnitude and electric current) at the Kerr geodesic's emission point. A semi-analytic spectral emissivity, optical-depth approximation and relativistic redshift then map that local state to observed colour and intensity.
 
-The non-spinning model uses the event horizon at `2M`, photon sphere at `3M`, thin-disk inner edge at the Schwarzschild ISCO at `6M`, and critical shadow impact parameter `3√3 M`. Disk shading uses a normalized thin-disk temperature profile and approximate Doppler and gravitational-redshift factors. These choices follow the research report's Sections 2.4, 6.2, 6.5, and 7.1–7.4.
-
-The scene remains a real-time educational visualization. It does not solve Kerr geodesics, frame dragging, GRMHD plasma dynamics, full frequency-dependent radiative transfer, or the infinite hierarchy of photon subrings. It is not the proprietary DNGR pipeline used for *Interstellar*.
+This plasma solver is a Newtonian local-patch approximation. It is not evolved in the Kerr metric and is not a global 3D GRMHD torus simulation. It omits relativistic compressible dynamics, radiation feedback, polarized radiative transfer, Faraday rotation/conversion and self-consistent electron thermodynamics. The Kerr geodesic calculation and the MHD patch are coupled for image formation, but they are not a fully self-consistent relativistic radiation-MHD evolution. The ray tracer follows a finite set of higher-order disk images, bounded by its integration and crossing budgets. It is not the proprietary DNGR pipeline used for *Interstellar*.
 
 ## Rendering
 
-The 4D hypersphere uses a multi-sample volumetric integration with procedural domain-warped density, emissive filaments and an atmospheric rim. The light shafts and nebula are procedural approximations. The maximum render preset requests up to 7680 × 4320 internal pixels, subject to WebGL device limits. This is an internal rendering target; the final display is limited by the user's monitor resolution. Browser, driver and GPU behavior must be tested separately.
+The 4D hypersphere uses a multi-sample volumetric integration with procedural domain-warped density, emissive filaments and an atmospheric rim. The light shafts and nebula are procedural approximations. The maximum Kerr render preset requests up to 3840 × 2160 internal pixels, subject to WebGL device limits. This is an internal rendering target; the final display is limited by the user's monitor resolution. Browser, driver and GPU behavior must be tested separately.
 
 ## Presentation guidance
 
@@ -70,6 +68,6 @@ For a clean exterior composition:
 2. Set W to `0.00`.
 3. Set T to `0.00` and pause playback.
 4. Use CENTER VIEW.
-5. Enable MAXIMUM 8K and fullscreen.
+5. Enable MAXIMUM 4K · KERR and fullscreen.
 
 Use ENTER VOLUME or the `V` key to move inside the current 3D cross-section. Use CENTER VIEW or `C` to return to the exterior composition.

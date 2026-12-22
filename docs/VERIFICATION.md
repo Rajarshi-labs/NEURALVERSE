@@ -1,56 +1,47 @@
 # Verification status
 
-## Source branch
+## Kerr renderer candidate
 
-- **Default branch:** `main`
-- **Squash-merge commit:** `563d52a86d8891a20ffcebfe89f48cc2714585c2`
-- **Merged pull request:** [PR #1](https://github.com/Rajarshi-labs/NEURALVERSE/pull/1)
+- **Pull request:** [PR #7 — Kerr spacetime and plasma emission](https://github.com/Rajarshi-labs/NEURALVERSE/pull/7)
+- **Source branch:** \`kerr-relativistic-renderer\`
+- **Candidate commit:** \`a9075f8d790f55ab36b1092f7f22d76d3499f600\`
+- **CI run:** [50961002097](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50961002097) — successful.
 
-The source candidate immediately before merge, `a5d70129597d06c56e159ca6fb42be05e0b47316`, passed GitHub Actions:
-
-- [CI run 49997665072](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49997665072) — successful.
-
-The run completed:
+The candidate CI run completed:
 
 1. Dependency installation.
-2. GLSL shader-pair syntax validation using `glslangValidator`, including named and inline runtime shader pairs.
+2. GLSL validation of **7 shader program pairs**, including the active Kerr ray-tracing shader.
 3. TypeScript type checking.
-4. Unit tests for tesseract topology, fixed-W slices, six-plane 4D rotations, projection, and hypersphere cross-section math.
+4. **54 unit tests across 7 test files**, including Kerr horizon/ISCO limits, ZAMO-to-Carter constants, separated radial and polar potentials, Kerr integration, plasma simulation evolution and output bounds.
 5. Production Vite build.
 
-## Published preview
+## Implemented model
 
-The GitHub Pages publishing branch was cleaned and deployed successfully:
+The active black-hole shader now traces Kerr null geodesics in Boyer–Lindquist coordinates using Carter constants derived from a local ZAMO tetrad. It uses a spin-dependent outer horizon and prograde ISCO, repeated equatorial crossings for a finite set of higher-order disk images, and a default spin of \(a_* = 0.94\).
 
-- **Last published commit:** `cced440bfb0170e4383103208d643285ef040a1c`
-- [Pages deployment run 49996222217](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/49996222217) — successful.
-- [Open the published experience](https://rajarshi-labs.github.io/NEURALVERSE/)
+The disk emission samples a reduced 64 × 64 periodic 2D resistive-MHD disk-patch simulation. The local solver evolves vorticity and magnetic vector potential, derives in-plane velocity and magnetic fields, and transports density and temperature. Its state is coupled to a semi-analytic thermal-synchrotron-inspired emission and optical-depth model.
 
-**Publishing note:** the published website is a static build from the earlier source state. Rebuild and republish from the latest `main` branch using the steps in the README after source changes.
+## Explicit scientific limits
+
+- The MHD patch is Newtonian and two-dimensional. It is **not** a global 3D GRMHD simulation and is not evolved in the Kerr metric.
+- The emission model is not a full polarized radiative-transfer solver and does not include self-consistent electron thermodynamics, Faraday rotation/conversion or radiation feedback.
+- The ray-step and disk-crossing budgets are finite. An infinite hierarchy of photon subrings is not claimed.
+- The implementation is not the proprietary DNGR renderer used for *Interstellar*.
 
 ## What CI does not prove
 
-- `glslangValidator` syntax checks do not replace runtime compilation on every browser/WebGL driver.
-- TypeScript and unit tests do not prove visual correctness of the rendered scene.
-- No universal FPS, frame-time, VRAM, or thermal result can be inferred from CI.
-- The black-hole renderer remains a Schwarzschild-inspired approximation, not a validated Kerr or full general-relativity solver.
-- The 4D scene presents projections and cross-sections of a mathematical model; it is not a literal view of four spatial dimensions.
+- Shader syntax validation does not guarantee identical runtime behaviour on every WebGL driver.
+- TypeScript and unit tests do not prove visual quality, astrophysical accuracy of every emitted pixel, or frame rate.
+- No GPU memory, FPS, thermal-stability or browser visual-review result is inferred from CI.
+- The candidate still requires visual inspection in Chrome/Edge and performance testing on the target GPU.
 
-## Manual release gate
+## Rendering presets
 
-Before describing the experience as production-ready:
+- **MAXIMUM 4K · KERR:** internal target up to 3840 × 2160, up to 8,192 Mino-parameter integration steps per ray.
+- **BALANCED KERR:** internal target up to 1920 × 1080, up to 4,096 steps per ray.
 
-1. Open the current candidate in current Chrome and Edge builds with WebGL 2 enabled.
-2. Inspect the black-hole approach, scene transition, tesseract geometry, W-slice, T playback, and camera controls.
-3. Check console output, WebGL context loss/recovery, window resizing, and fullscreen transitions.
-4. Measure frame time, GPU memory behaviour, and thermal stability on the target laptop and at least one lower-performance device.
-5. Repeat the review after any shader, render-resolution, or camera changes.
+Actual drawing-buffer size is capped by the active WebGL texture, renderbuffer and viewport limits. Maximum quality can be too demanding for a 4 GB GPU.
 
-## Run locally
+## Publishing
 
-```powershell
-git switch main
-git pull origin main
-npm.cmd install
-npm.cmd run dev
-```
+The live GitHub Pages site is served from the \`gh-pages\` branch. A successful source-branch CI run does not automatically mean the live site contains this candidate. Rebuild and publish from the merged \`main\` branch using the commands in the README, then inspect the live browser output.

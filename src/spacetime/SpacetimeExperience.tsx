@@ -6,7 +6,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { schwarzschildFragmentShader, schwarzschildVertexShader } from './SchwarzschildShader';
+import { kerrFragmentShader, kerrVertexShader } from './KerrShader';
+import { ShearingBoxMHD } from './plasmaSimulation';
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
 import { calculateRenderSize } from './renderResolution';
@@ -161,15 +162,33 @@ export default function SpacetimeExperience() {
     renderer.domElement.style.height = '100%';
     host.appendChild(renderer.domElement);
 
+    const plasmaSimulation = new ShearingBoxMHD(64);
+    const plasmaTexture = new THREE.DataTexture(
+      plasmaSimulation.getTextureData(),
+      plasmaSimulation.size,
+      plasmaSimulation.size,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType,
+    );
+    plasmaTexture.colorSpace = THREE.NoColorSpace;
+    plasmaTexture.wrapS = THREE.RepeatWrapping;
+    plasmaTexture.wrapT = THREE.RepeatWrapping;
+    plasmaTexture.minFilter = THREE.LinearFilter;
+    plasmaTexture.magFilter = THREE.LinearFilter;
+    plasmaTexture.generateMipmaps = false;
+    plasmaTexture.unpackAlignment = 1;
+    plasmaTexture.needsUpdate = true;
+
     const uniforms = {
       uResolution: { value: new THREE.Vector2(1, 1) },
+      uPlasmaTexture: { value: plasmaTexture },
       uTime: { value: 0 },
       uYaw: { value: -0.16 },
       uPitch: { value: 0.72 },
       uDistance: { value: 46 },
-      uMass: { value: 1.0 },
+      uSpin: { value: 0.94 },
       uFade: { value: 0 },
-      uRayStepLimit: { value: 4096 },
+      uRayStepLimit: { value: 8192 },
     };
 
     const blackHoleScene = new THREE.Scene();
@@ -179,8 +198,8 @@ export default function SpacetimeExperience() {
     const fieldMaterial = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       uniforms,
-      vertexShader: schwarzschildVertexShader,
-      fragmentShader: schwarzschildFragmentShader,
+      vertexShader: kerrVertexShader,
+      fragmentShader: kerrFragmentShader,
       depthTest: false,
       depthWrite: false,
     });
@@ -205,6 +224,7 @@ export default function SpacetimeExperience() {
       setGraphicsError(true);
       fieldGeometry.dispose();
       fieldMaterial.dispose();
+      plasmaTexture.dispose();
       renderer.dispose();
       host.removeChild(renderer.domElement);
       return;
@@ -341,7 +361,7 @@ void main() {
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
       const useCinematicTarget = cinematicQualityRef.current;
-      // Render in drawing-buffer pixels, with the 8K target capped by the
+      // Render in drawing-buffer pixels, with the 4K target capped by the
       // dimensions supported by the active GPU.
       const renderSize = calculateRenderSize(
         width,
@@ -485,6 +505,8 @@ void main() {
       }
 
       if (stage === 'approach') {
+        plasmaSimulation.step(delta);
+        plasmaTexture.needsUpdate = true;
         cameraYaw = dampScalar(cameraYaw, yaw, delta, 9.0);
         cameraPitch = dampScalar(cameraPitch, pitch, delta, 9.0);
         cameraDistance = dampScalar(cameraDistance, distance, delta, 7.5);
@@ -493,7 +515,7 @@ void main() {
         uniforms.uPitch.value = cameraPitch;
         uniforms.uDistance.value = cameraDistance;
         uniforms.uFade.value = 0;
-        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 4096 : 1536;
+        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 8192 : 4096;
       } else {
         if (tesseractEntryActive && tesseractEntryStart !== null) {
           const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));
@@ -567,6 +589,7 @@ void main() {
       tesseract.dispose();
       fieldGeometry.dispose();
       fieldMaterial.dispose();
+      plasmaTexture.dispose();
       composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
@@ -589,7 +612,7 @@ void main() {
           <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
+          {phase === 'approach' ? 'KERR SPACETIME / SPIN a* = 0.94' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
@@ -597,12 +620,12 @@ void main() {
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
-              title={cinematicQuality ? 'Maximum 8K internal rendering enabled' : 'Enable maximum 8K internal rendering'}
+              title={cinematicQuality ? 'Maximum 4K Kerr rendering enabled' : 'Enable maximum 4K Kerr rendering'}
             >
               <Sparkles size={12} />
-              {cinematicQuality ? 'MAXIMUM 8K' : 'BALANCED'}
+              {cinematicQuality ? 'MAXIMUM 4K · KERR' : 'BALANCED KERR'}
           </button>
-          <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>
+          <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>4K KERR TARGET</span>
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
