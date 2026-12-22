@@ -50,7 +50,7 @@ function isSavedVisualizationPreset(value: unknown): value is SavedVisualization
       && Math.abs(rotations[key as keyof PlaneRotationOffsets]) <= Math.PI
     )
     && !!layers
-    && ['vertices', 'edges', 'cells', 'slice'].every((key) =>
+    && ['vertices', 'edges', 'cells', 'slice', 'axes'].every((key) =>
       typeof layers[key as keyof TesseractDisplayOptions] === 'boolean'
     );
 }
@@ -959,7 +959,16 @@ void main() {
                 <label><input type="checkbox" checked={geometryLayers.edges} onChange={(event) => setGeometryLayers((current) => ({ ...current, edges: event.target.checked }))} /> EDGES</label>
                 <label><input type="checkbox" checked={geometryLayers.cells} onChange={(event) => setGeometryLayers((current) => ({ ...current, cells: event.target.checked }))} /> 2-FACES</label>
                 <label><input type="checkbox" checked={geometryLayers.slice} onChange={(event) => setGeometryLayers((current) => ({ ...current, slice: event.target.checked }))} /> W-SLICE CUBE</label>
+                <label><input type="checkbox" checked={geometryLayers.axes} onChange={(event) => setGeometryLayers((current) => ({ ...current, axes: event.target.checked }))} /> X/Y/Z/W AXES</label>
               </div>
+              {geometryLayers.axes && (
+                <div className="spacetime-axis-legend" aria-label="Coordinate axis colors">
+                  <span><i className="axis-x" /> X</span>
+                  <span><i className="axis-y" /> Y</span>
+                  <span><i className="axis-z" /> Z</span>
+                  <span><i className="axis-w" /> W</span>
+                </div>
+              )}
               <div className="spacetime-preset-row spacetime-four-d-presets">
                 <button onClick={() => setPlaneRotations({ ...DEFAULT_PLANE_ROTATION_OFFSETS })}>PURE HYPERCUBE</button>
                 <button onClick={() => setPlaneRotations({ xy: 0.65, xz: 0, xw: 0.82, yz: 0, yw: 0, zw: -0.45 })}>DUAL ROTATION</button>
