@@ -1,4 +1,4 @@
-export const kerrVertexShader = \`
+export const kerrVertexShader = `
 in vec3 position;
 in vec2 uv;
 out vec2 vUv;
@@ -6,9 +6,9 @@ void main() {
   vUv = uv;
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }
-\`;
+`;
 
-export const kerrFragmentShader = \`
+export const kerrFragmentShader = `
 precision highp float;
 precision highp int;
 
@@ -456,4 +456,4 @@ void main() {
   color = mix(color, vec3(0.0), clamp(uFade, 0.0, 1.0));
   outColor = vec4(max(color, vec3(0.0)), 1.0);
 }
-\`;
+`;
