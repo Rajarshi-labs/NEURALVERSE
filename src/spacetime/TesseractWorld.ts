@@ -90,7 +90,7 @@ function rotatePlane(point: number[], a: number, b: number, angle: number): numb
 }
 
 export function rotate4D(
-  point: number[],
+  point: readonly number[],
   time: number,
   xwPhase: number,
   ywPhase: number,
