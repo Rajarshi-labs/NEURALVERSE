@@ -5,10 +5,11 @@
 The main CI workflow validates the source with these steps:
 
 1. Install the exact dependency graph from `package-lock.json` with `npm ci` (the lockfile is committed and npm caching is enabled).
-2. Validate all extracted runtime GLSL shader pairs with `glslangValidator`.
-3. Run TypeScript type checking.
-4. Run the Vitest unit-test suite.
-5. Create a production Vite build.
+2. Run `npm audit --audit-level=high` against the pinned dependency graph.
+3. Validate all extracted runtime GLSL shader pairs with `glslangValidator`.
+4. Run TypeScript type checking.
+5. Run the Vitest unit-test suite.
+6. Create a production Vite build.
 
 The TypeScript 7.1.2 upgrade initially exposed missing declarations for CSS side-effect imports. The repository now includes `src/vite-env.d.ts`, which references Vite's client types. The updated TypeScript pull request passed the full pipeline: [CI run 50980080522](https://github.com/Rajarshi-labs/NEURALVERSE/actions/runs/50980080522).
 
