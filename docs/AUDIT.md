@@ -35,10 +35,11 @@ This audit separates source-level findings and automated checks from browser/GPU
 The CI workflow runs:
 
 1. `npm ci` against the committed lockfile.
-2. GLSL syntax/link validation for named and inline shader pairs.
-3. TypeScript type checking.
-4. Vitest unit tests.
-5. A production Vite build.
+2. Scan the locked dependency graph with `npm audit --audit-level=high`.
+3. GLSL syntax/link validation for named and inline shader pairs.
+4. TypeScript type checking.
+5. Vitest unit tests.
+6. A production Vite build.
 
 The numerical tests cover Kerr horizon/ISCO calculations, local ZAMO-to-Carter constants and separated potentials, finite RK4 evolution, Schwarzschild reference behavior, plasma state bounds/evolution, render-size limits, camera damping, and tesseract topology/projection properties.
 
