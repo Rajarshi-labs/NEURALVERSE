@@ -195,7 +195,7 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
   float redshift = 1.0 / max(ut * (1.0 - omega * lambda), 0.025);
   redshift = clamp(redshift, 0.035, 3.0);
 
-  // A reduced 2D resistive-MHD shearing-box texture supplies evolving
+  // A reduced 2D resistive-MHD disk-patch texture supplies evolving
   // density, temperature, magnetic strength and current. Analytic radial
   // profiles tie that local fluid patch to the global Kerr disk geometry.
   float logRadius = log(safeR / isco);
