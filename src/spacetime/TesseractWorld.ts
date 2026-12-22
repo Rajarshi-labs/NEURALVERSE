@@ -21,10 +21,11 @@ export interface TesseractDisplayOptions {
   edges: boolean;
   cells: boolean;
   slice: boolean;
+  axes: boolean;
 }
 
 export const DEFAULT_TESSERACT_DISPLAY_OPTIONS: TesseractDisplayOptions = {
-  vertices: true, edges: true, cells: false, slice: true,
+  vertices: true, edges: true, cells: false, slice: true, axes: false,
 };
 
 const bit = (value: number, axis: number) => (value >> axis) & 1;
@@ -505,6 +506,7 @@ export class TesseractWorld {
   private readonly cellFaceGeometry: THREE.BufferGeometry;
   private readonly cellFaceMaterial: THREE.MeshBasicMaterial;
   private readonly cellFaces: THREE.Mesh;
+  private readonly coordinateAxes: THREE.ArrowHelper[];
   private readonly hypersphere: THREE.Mesh;
   private readonly hypersphereAura: THREE.Mesh;
   private readonly auraUniforms: { uTime: { value: number }; uEventTime: { value: number } };
@@ -559,6 +561,20 @@ export class TesseractWorld {
     this.nebula.frustumCulled = false;
     this.scene.add(this.nebula);
     this.camera.lookAt(0, 0, 0);
+
+    // Four projected basis arrows make the coordinate system legible in 3D.
+    // X/Y/Z are spatial basis vectors; W is shown as its current 4D projection.
+    this.coordinateAxes = [
+      new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 2.2, 0xe77878, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 2.2, 0x83c89a, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0), 2.2, 0x83b9ef, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 0, 0), 2.2, 0xe6bd86, 0.24, 0.12),
+    ];
+    this.coordinateAxes.forEach((axis) => {
+      axis.visible = false;
+      axis.renderOrder = 10;
+      this.scene.add(axis);
+    });
 
     this.scene.add(new THREE.AmbientLight(0x7894a6, 0.23));
     const keyLight = new THREE.PointLight(0x77c4d4, 38, 65, 1.8);
@@ -943,6 +959,28 @@ export class TesseractWorld {
     this.tesseractEdges.visible = displayOptions.edges;
     this.tesseractNodes.visible = displayOptions.vertices;
     this.cellFaces.visible = displayOptions.cells;
+    this.coordinateAxes.forEach((axis, index) => {
+      const basis = [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+      ][index];
+      if (!basis) return;
+      const rotated = rotate4D(basis, t * Math.PI * 1.6,
+        0.10 + Math.sin(t * Math.PI * 0.52) * 0.035,
+        0.08 + Math.sin(t * Math.PI * 0.43 + 1.1) * 0.030,
+        0.06 + Math.sin(t * Math.PI * 0.38 + 2.0) * 0.025,
+        rotationOffsets);
+      const projectedAxis = project4D(rotated, 2.2);
+      const axisLength = projectedAxis.length();
+      if (axisLength > 1e-4) {
+        axis.position.set(0, 0, 0);
+        axis.setDirection(projectedAxis.normalize());
+        axis.setLength(axisLength, 0.24, 0.12);
+      }
+      axis.visible = displayOptions.axes;
+    });
     // T is an actual state coordinate: when playback is paused, the main
     // 4D projection holds its exact orientation. Ambient plasma still flows.
     this.updateCameraTransition(elapsed);
@@ -1161,6 +1199,13 @@ export class TesseractWorld {
     this.beamGeometry.dispose();
     this.tesseractEdges.dispose();
     this.tesseractNodes.dispose();
+    this.coordinateAxes.forEach((axis) => {
+      this.scene.remove(axis);
+      axis.line.geometry.dispose();
+      (axis.line.material as THREE.Material).dispose();
+      axis.cone.geometry.dispose();
+      (axis.cone.material as THREE.Material).dispose();
+    });
     this.sliceEdges.dispose();
     this.sliceNodes.dispose();
     this.sliceEdgeMaterial.dispose();
