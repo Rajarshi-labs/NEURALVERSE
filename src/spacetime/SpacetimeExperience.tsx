@@ -169,7 +169,7 @@ export default function SpacetimeExperience() {
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uFade: { value: 0 },
-      uRayStepLimit: { value: 512 },
+      uRayStepLimit: { value: 1024 },
     };
 
     const blackHoleScene = new THREE.Scene();
@@ -493,7 +493,7 @@ void main() {
         uniforms.uPitch.value = cameraPitch;
         uniforms.uDistance.value = cameraDistance;
         uniforms.uFade.value = 0;
-        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 1024 : 512;
+        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 4096 : 1536;
       } else {
         if (tesseractEntryActive && tesseractEntryStart !== null) {
           const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));
