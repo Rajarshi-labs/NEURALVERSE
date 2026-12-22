@@ -1,0 +1,89 @@
+name: Clean up merged branches
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: merged-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete obsolete merged branch refs
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const [branches, closedPulls, openPulls] = await Promise.all([
+              github.paginate(github.rest.repos.listBranches, {
+                owner,
+                repo,
+                per_page: 100,
+              }),
+              github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: "closed",
+                per_page: 100,
+              }),
+              github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: "open",
+                per_page: 100,
+              }),
+            ]);
+
+            const permanentBranches = new Set([
+              context.payload.repository?.default_branch ?? "main",
+              "main",
+              "gh-pages",
+            ]);
+
+            const openHeadBranches = new Set(
+              openPulls
+                .filter((pull) => pull.head.repo?.full_name === `${owner}/${repo}`)
+                .map((pull) => pull.head.ref),
+            );
+
+            const mergedHeadBranches = new Set(
+              closedPulls
+                .filter(
+                  (pull) =>
+                    pull.merged_at &&
+                    pull.base.ref === "main" &&
+                    pull.head.repo?.full_name === `${owner}/${repo}`,
+                )
+                .map((pull) => pull.head.ref),
+            );
+
+            const obsoleteBranches = branches.filter(
+              (branch) =>
+                !branch.protected &&
+                mergedHeadBranches.has(branch.name) &&
+                !openHeadBranches.has(branch.name) &&
+                !permanentBranches.has(branch.name),
+            );
+
+            for (const branch of obsoleteBranches) {
+              await github.rest.git.deleteRef({
+                owner,
+                repo,
+                ref: `heads/${branch.name}`,
+              });
+              core.info(`Deleted merged branch: ${branch.name}`);
+            }
+
+            core.info(
+              obsoleteBranches.length
+                ? `Removed ${obsoleteBranches.length} merged branch(es).`
+                : "No obsolete merged branches found.",
+            );
