@@ -15,7 +15,7 @@
 
 NEURALVERSE is a browser-based WebGL experience built with React, TypeScript, Three.js, and custom GLSL shaders. It combines three connected elements:
 
-1. **Black-hole approach** — a real-time, per-pixel Schwarzschild ray tracer with a true capture shadow, geodesically lensed disk images, and adaptively supersampled near-critical photon-ring detail.
+1. **Black-hole approach** — a real-time, per-pixel Kerr ray tracer using Carter-separated null geodesics, spin-dependent horizons and ISCO, repeated disk crossings for higher-order images, and time-dependent magnetized-plasma emission.
 2. **Four-dimensional spatial environment** — a tesseract-based scene with six independent 4D rotation planes, perspective projection, and an interactive W-coordinate hypersphere cross-section.
 3. **Temporal evolution** — a separate T parameter that lets the viewer scrub, play, and pause deterministic geometric states.
 
@@ -28,9 +28,9 @@ The spatial model is represented as `(x, y, z, w; t)`: W is the fourth spatial c
 - Four-dimensional-to-three-dimensional perspective projection.
 - Hypersphere cross-section radius for a unit hypersphere: `r(w) = sqrt(1 - w²)`.
 - Custom GLSL ray integration for the black-hole environment.
-- Procedural accretion-disk shading, starfield, nebula, volumetric-style plasma, atmospheric halo, and temporal echoes.
+- Kerr frame dragging, prograde circular disk orbits, gravitational/Doppler frequency shift, photon subring paths, and a time-evolving magnetized thermal-synchrotron-inspired plasma emission model.
 - Camera orbit, free-flight navigation, scene transitions, and fullscreen mode.
-- Two rendering presets, including an internal target of up to **7680 × 4320**, subject to device limits.
+- Two rendering presets, including an internal cinematic target of up to **3840 × 2160**, subject to device limits.
 
 ## Technology
 
@@ -54,13 +54,11 @@ The renderer is GPU-intensive: the black-hole scene traces a separate backward l
 |---|---|---:|---|---|
 | **Minimum / Balanced** | WebGL 2-capable dedicated GPU with **4 GB VRAM** | **16 GB RAM** | Modern 4-core CPU | 1080p class display, BALANCED mode |
 | **Recommended / High quality** | Dedicated GPU with **8 GB VRAM or more** | **32 GB RAM** | Modern 6- to 8-core CPU | 1440p to 4K displays, higher ray-step count |
-| **Maximum / 8K target** | High-end GPU with **16 GB VRAM or more** | **32 GB RAM minimum; 64 GB preferred** | Modern 8-core or better CPU | Large internal render targets and cinematic ray tracing; real-time 8K is not guaranteed |
+| **Maximum / 4K target** | Dedicated GPU with **8 GB VRAM or more recommended** | **32 GB RAM** | Modern 8-core or better CPU | 4K internal rendering and long Kerr geodesic budgets; real-time 4K is not guaranteed |
 
 **Required software support:** a current desktop browser (Chrome or Edge recommended), WebGL 2, current graphics drivers, and browser hardware acceleration enabled.
 
-A laptop with **RTX 3050 4 GB VRAM and 16 GB RAM** meets the stated minimum tier. Use BALANCED mode first; the MAXIMUM 8K setting may be too demanding for sustained real-time use on that GPU. A 4 GB GPU is not an 8K real-time target.
-
-The 8K label refers to an internal render-target ceiling of 7680 × 4320, not native monitor output or a promise of a fixed frame rate. At 8K, a single RGBA8 colour buffer alone is about 127 MiB; post-processing requires additional buffers. The browser/GPU may impose a lower limit or run out of memory before reaching the nominal ceiling.
+A laptop with **RTX 3050 4 GB VRAM and 16 GB RAM** should use BALANCED mode first. The cinematic Kerr mode can be demanding because it integrates curved photon paths and may retain rays near unstable photon orbits. The internal 4K target is a ceiling, not a guaranteed real-time frame rate; 4 GB VRAM may require reducing resolution or ray-step quality.
 
 ### Controls
 
@@ -104,15 +102,15 @@ The shader validation command requires `glslangValidator` from the Khronos GLSL 
 
 ## Rendering and performance
 
-The **MAXIMUM 8K** preset requests an internal render target up to **7680 × 4320**, subject to the active GPU's texture, renderbuffer, and viewport limits. The black-hole shader allows up to **4,096 adaptive Schwarzschild-geodesic integration steps per pixel** in this mode, concentrating smaller steps near the photon orbit and using four additional subpixel rays only along the critical shadow edge. **BALANCED** uses a lower internal render target and up to **1,536 steps per pixel**. Rays that hit the disk or escape early terminate before reaching the limit. The renderer traces one primary camera ray per output fragment. In cinematic mode, pixels overlapping the critical shadow boundary receive four additional subpixel geodesic samples.
+The **MAXIMUM 4K · KERR** preset requests an internal render target up to **3840 × 2160**, subject to the active GPU's texture, renderbuffer, and viewport limits. The Kerr shader integrates the separated radial and polar Carter equations with up to **8,192 adaptive Mino-parameter steps per pixel** in cinematic mode and up to **4,096** in balanced mode. The solver follows repeated equatorial crossings, allowing direct and higher-order disk images to form from the ray paths. Rays that hit the disk, reach the horizon, or escape terminate early. Near-critical trajectories can consume most of the step budget and lower frame rate substantially.
 
-The separate 4D hypersphere volume shader uses **72 samples per ray**. That count does not describe the black-hole ray tracer. High render targets multiply pixel work and post-processing memory use. Start with BALANCED on lower-memory GPUs and move to MAXIMUM 8K only when the GPU has sufficient headroom. The 8K value is an internal target ceiling, not native display output or a guaranteed real-time frame rate.
+The disk uses a time-dependent semi-analytic magnetized plasma prescription with orbitally sheared density and temperature fluctuations, magnetic-loop structure, approximate thermal synchrotron emissivity, and finite optical depth. This is a physically motivated emission model, not a 3D GRMHD evolution. The separate 4D hypersphere volume shader uses **72 samples per ray**; that count does not describe the Kerr ray tracer. Use BALANCED mode on 4 GB GPUs. The 4K value is an internal render-target ceiling, not native monitor output or a guaranteed real-time frame rate.
 
 ## Scientific scope and limitations
 
 NEURALVERSE is an interactive scientific-fiction visualization, not a validated astrophysics simulator.
 
-- The black-hole scene numerically integrates the Schwarzschild null-geodesic orbit equation for a non-spinning hole and includes an idealized thin-disk emission model. It is not a GRMHD plasma simulation, full radiative-transfer solver, Kerr rotating-black-hole renderer, or the proprietary DNGR renderer used for *Interstellar*.
+- The black-hole scene integrates Kerr null geodesics with Carter constants and a spin-dependent prograde ISCO. Its disk radiation uses a semi-analytic, time-dependent magnetized plasma prescription with thermal-synchrotron-inspired emission and approximate absorption. It is not a full 3D GRMHD simulation, polarized radiative-transfer solver, or the proprietary DNGR renderer used for *Interstellar*.
 - A 2D display cannot show four spatial dimensions directly. The fourth coordinate is represented through mathematical rotations, projections, and cross-sections.
 - T is an authored event-state parameter, not a physical time-travel mechanism.
 - Shader compilation and CI success do not prove identical output across browsers, GPUs, and graphics drivers.
@@ -128,10 +126,11 @@ src/
   spacetime/
     SpacetimeExperience.tsx
     SpacetimeExperience.css
-    SchwarzschildShader.ts
+    KerrShader.ts
+    kerrGeodesic.ts
+    kerrGeodesic.test.ts
+    SchwarzschildShader.ts (legacy reference)
     SchwarzschildShader.test.ts
-    schwarzschildGeodesic.ts
-    schwarzschildGeodesic.test.ts
     TesseractWorld.ts
     TesseractWorld.test.ts
   styles/
