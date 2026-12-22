@@ -1,11 +1,11 @@
 const TAU = Math.PI * 2;
 
 /**
- * Reduced two-dimensional incompressible resistive-MHD shearing box.
+ * Reduced periodic two-dimensional incompressible resistive-MHD disk patch.
  *
  * The model evolves vorticity and magnetic vector potential on a periodic
- * local disk patch. Density and electron temperature are advected passive
- * scalars with diffusion/cooling. It is not a global or general-relativistic
+ * local disk patch with a smooth periodic background shear. Density and
+ * electron temperature are advected passive scalars with diffusion/cooling. It is not a global or general-relativistic
  * MHD solver; it supplies time-dependent magnetofluid structure to the Kerr
  * renderer's semi-analytic emission model.
  */
@@ -135,7 +135,8 @@ export class ShearingBoxMHD {
             + current[this.index(x + 1, y)]
             + current[this.index(x, y - 1)]
             + current[this.index(x, y + 1)];
-          next[index] = 0.25 * (neighbors - dx2 * this.vorticity[index]);
+          // With u=(dψ/dy,-dψ/dx), physical vorticity is -∇²ψ.
+          next[index] = 0.25 * (neighbors + dx2 * this.vorticity[index]);
         }
       }
       const swap = current;
@@ -169,9 +170,10 @@ export class ShearingBoxMHD {
           - 4 * this.vectorPotential[index]
         ) * inverseDx2;
 
-        const radialCoordinate = (x + 0.5) / n - 0.5;
         this.velocityX[index] = psiDy;
-        this.velocityY[index] = -psiDx - 0.72 * radialCoordinate;
+        // Smooth periodic shear avoids an artificial velocity jump at the
+        // local patch's periodic x boundary.
+        this.velocityY[index] = -psiDx - 0.72 * Math.sin(TAU * x / n);
         this.magneticX[index] = aDy;
         this.magneticY[index] = -aDx;
         this.current[index] = -lapA;
