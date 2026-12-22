@@ -55,7 +55,8 @@ The transformed points are perspective-projected into the 3D scene. W selects a 
 
 ## Lifecycle and performance
 
-- Renderer resources, shader materials, geometries, post-processing passes, controls, event listeners, observers, and animation frames must be disposed when the experience unmounts.
+- Renderer resources, shader materials, geometries, post-processing passes, controls, event listeners, observers, and animation frames are disposed when the experience unmounts.
+- The render loop pauses when the browser reports WebGL context loss and resumes after a restoration event; this recovery path still needs browser/device validation.
 - The black-hole environment uses a bounded internal render resolution because geodesic integration runs per fragment.
 - Maximum render dimensions are limited by the browser and active WebGL device.
 - The 2D plasma update is deliberately bounded; increasing its grid size raises CPU and texture-upload cost.

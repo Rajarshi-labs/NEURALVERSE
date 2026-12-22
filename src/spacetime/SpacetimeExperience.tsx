@@ -66,8 +66,9 @@ export default function SpacetimeExperience() {
   const [timeSlice, setTimeSlice] = useState(0);
   const [eventTime, setEventTime] = useState(0);
   const [timePlaying, setTimePlaying] = useState(true);
-  const [nearHorizon, setNearHorizon] = useState(false);
+  const [entryAvailable, setEntryAvailable] = useState(false);
   const [graphicsError, setGraphicsError] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [cinematicQuality, setCinematicQuality] = useState(true);
   const [insideVolume, setInsideVolume] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -154,7 +155,7 @@ export default function SpacetimeExperience() {
     eventTimeRef.current = 0;
     setTimePlaying(true);
     timePlayingRef.current = true;
-    setNearHorizon(false);
+    setEntryAvailable(false);
     setInsideVolume(false);
     insideVolumeRef.current = false;
     setSceneReady(false);
@@ -444,8 +445,9 @@ void main() {
     let transitionStartedAt: number | null = null;
     let pointerDown: { x: number; y: number } | null = null;
     let raf = 0;
+    let contextLost = false;
     const clock = new THREE.Clock();
-    let nearHorizonState = false;
+    let entryAvailableState = false;
     let phaseAtLastRender: Phase = 'approach';
     let lastTimeUiSync = 0;
     let eventTimeDirection = 1;
@@ -459,9 +461,9 @@ void main() {
         distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
       }
       const near = distance < 7.5;
-      if (near !== nearHorizonState) {
-        nearHorizonState = near;
-        setNearHorizon(near);
+      if (near !== entryAvailableState) {
+        entryAvailableState = near;
+        setEntryAvailable(near);
       }
     };
 
@@ -471,8 +473,8 @@ void main() {
       yaw = -0.16;
       pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
       setDistance(46, true);
-      nearHorizonState = false;
-      setNearHorizon(false);
+      entryAvailableState = false;
+      setEntryAvailable(false);
     };
     restartRef.current = resetCamera;
     observerDistanceSetRef.current = (nextDistance) => {
@@ -602,6 +604,7 @@ void main() {
     resize();
 
     const animate = () => {
+      if (contextLost) return;
       raf = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
@@ -743,6 +746,21 @@ void main() {
         setGraphicsError(true);
       }
     };
+    const onWebGLContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(raf);
+      setContextLost(true);
+    };
+    const onWebGLContextRestored = () => {
+      contextLost = false;
+      setContextLost(false);
+      setGraphicsError(false);
+      resize();
+      raf = requestAnimationFrame(animate);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onWebGLContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onWebGLContextRestored, false);
     raf = requestAnimationFrame(animate);
 
     return () => {
@@ -754,6 +772,8 @@ void main() {
       resizeSceneRef.current = null;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onWebGLContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', onWebGLContextRestored, false);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -781,13 +801,19 @@ void main() {
           <button className="spacetime-restart" onClick={restartExperience}>RESTART EXPERIENCE</button>
         </div>
       )}
+      {contextLost && (
+        <div className="spacetime-error" role="alert">
+          <strong>GRAPHICS CONTEXT LOST</strong>
+          <span>The browser or GPU reset WebGL. NEURALVERSE will resume automatically if the browser restores the graphics context.</span>
+        </div>
+      )}
       <div className="spacetime-grain" aria-hidden="true" />
       <header className="spacetime-top">
         <button className="spacetime-wordmark" onClick={restartExperience} aria-label="Restart NEURALVERSE journey">
           <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'KERR SPACETIME / SPIN a* = 0.94' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
+          {phase === 'approach' ? `KERR SPACETIME / SPIN a* = ${kerrSpin.toFixed(3)}` : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
           <button
@@ -799,7 +825,7 @@ void main() {
           >
             <Info size={15} />
           </button>
-          <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
+          <span className="spacetime-live"><i />{phase === 'approach' ? 'KERR LENSING LIVE' : 'TESSERACT FIELD'}</span>
           <button
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
@@ -822,7 +848,7 @@ void main() {
 
       <section className="spacetime-title" aria-label="Current environment">
         <span>{phase === 'approach' ? 'A GRAVITATIONAL JOURNEY' : 'A NEW SPATIAL DIMENSION'}</span>
-        <h1>{phase === 'approach' ? <>BEYOND THE<br /><em>EVENT HORIZON.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
+        <h1>{phase === 'approach' ? <>THE GRAVITATIONAL<br /><em>EDGE OF LIGHT.</em></> : <>THE SHAPE<br /><em>OF FOUR-DIMENSIONAL SPACE.</em></>}</h1>
         <p>{phase === 'approach'
           ? 'A distant observer. A field of stars. A black hole bending the light of the universe.'
           : 'Explore the fourth spatial coordinate W, then move through event time T. Spatial geometry and temporal evolution remain distinct and interactive.'}</p>
@@ -831,7 +857,7 @@ void main() {
       {phase === 'approach' && (
         <div className="spacetime-near-field">
           <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>46.0 M</strong></div>
-          {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>CROSS THE HORIZON <b>↗</b></button>}
+          {entryAvailable && <button className="spacetime-cross" onClick={enterTesseract}>ENTER THE 4D FIELD <b>↗</b></button>}
         </div>
       )}
 
@@ -1088,7 +1114,7 @@ void main() {
             <>
               <span>DRAG <b>ORBIT</b></span><i />
               <span>SCROLL <b>APPROACH</b></span><i />
-              <span>{nearHorizon ? 'E' : '—'} <b>{nearHorizon ? 'CROSS' : 'APPROACH THE HORIZON'}</b></span>
+              <span>{entryAvailable ? 'E' : '—'} <b>{entryAvailable ? 'ENTER 4D FIELD' : 'APPROACH THE BLACK HOLE'}</b></span>
             </>
           ) : (
             <>

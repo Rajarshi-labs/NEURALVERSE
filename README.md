@@ -102,7 +102,7 @@ Clone the repository and start the Vite development server:
 ```bash
 git clone https://github.com/Rajarshi-labs/NEURALVERSE.git
 cd NEURALVERSE
-npm install
+npm ci
 npm run dev
 ```
 
@@ -111,7 +111,7 @@ Open the local URL printed by Vite.
 On Windows PowerShell, use the `.cmd` shim if your execution policy blocks the npm PowerShell script:
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
@@ -124,7 +124,7 @@ npm run validate:shaders
 npm run build
 ```
 
-The shader-validation script requires `glslangValidator`. The GitHub Actions workflow installs it automatically.
+The committed `package-lock.json` pins the dependency graph. Use `npm ci` for a clean, reproducible install. The shader-validation script requires `glslangValidator`; the GitHub Actions workflow installs it automatically.
 
 ## Repository structure
 

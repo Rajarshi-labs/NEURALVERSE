@@ -15,15 +15,15 @@ Requirements: Node.js 22.12 or later, npm, and Git.
 ```bash
 git clone https://github.com/Rajarshi-labs/NEURALVERSE.git
 cd NEURALVERSE
-npm install
+npm ci
 npm run dev
 ```
 
-On Windows PowerShell, use `npm.cmd` if the npm PowerShell shim is blocked by the local execution policy.
+On Windows PowerShell, use `npm.cmd` if the npm PowerShell shim is blocked by the local execution policy. For a reproducible install, run `npm.cmd ci`.
 
 ## Checks before opening a pull request
 
-Run the checks relevant to your change:
+Run the checks relevant to your change after a clean install (`npm ci`):
 
 ```bash
 npm run typecheck
