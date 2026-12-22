@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { schwarzschildFragmentShader, schwarzschildVertexShader } from './SchwarzschildShader';
+import { kerrFragmentShader, kerrVertexShader } from './KerrShader';
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
 import { calculateRenderSize } from './renderResolution';
@@ -167,9 +167,9 @@ export default function SpacetimeExperience() {
       uYaw: { value: -0.16 },
       uPitch: { value: 0.72 },
       uDistance: { value: 46 },
-      uMass: { value: 1.0 },
+      uSpin: { value: 0.94 },
       uFade: { value: 0 },
-      uRayStepLimit: { value: 4096 },
+      uRayStepLimit: { value: 8192 },
     };
 
     const blackHoleScene = new THREE.Scene();
@@ -179,8 +179,8 @@ export default function SpacetimeExperience() {
     const fieldMaterial = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       uniforms,
-      vertexShader: schwarzschildVertexShader,
-      fragmentShader: schwarzschildFragmentShader,
+      vertexShader: kerrVertexShader,
+      fragmentShader: kerrFragmentShader,
       depthTest: false,
       depthWrite: false,
     });
@@ -493,7 +493,7 @@ void main() {
         uniforms.uPitch.value = cameraPitch;
         uniforms.uDistance.value = cameraDistance;
         uniforms.uFade.value = 0;
-        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 4096 : 1536;
+        uniforms.uRayStepLimit.value = cinematicQualityRef.current ? 8192 : 4096;
       } else {
         if (tesseractEntryActive && tesseractEntryStart !== null) {
           const entryProgress = Math.min(1, Math.max(0, (elapsed - tesseractEntryStart) / 4.8));
@@ -597,12 +597,12 @@ void main() {
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
-              title={cinematicQuality ? 'Maximum 8K internal rendering enabled' : 'Enable maximum 8K internal rendering'}
+              title={cinematicQuality ? 'Maximum 4K Kerr rendering enabled' : 'Enable maximum 4K Kerr rendering'}
             >
               <Sparkles size={12} />
-              {cinematicQuality ? 'MAXIMUM 8K' : 'BALANCED'}
+              {cinematicQuality ? 'MAXIMUM 4K · KERR' : 'BALANCED KERR'}
           </button>
-          <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>8K TARGET</span>
+          <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>4K KERR TARGET</span>
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
             <Maximize2 size={15} />
           </button>
