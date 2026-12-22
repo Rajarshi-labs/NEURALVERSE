@@ -18,6 +18,7 @@ This roadmap separates capabilities already present in the repository from work 
 - [x] On-demand science notes, model-limit explanations, projected X/Y/Z/W coordinate axes, and validated browser-local save/restore for visualization presets.
 - [x] Unit tests for numerical helpers, plasma evolution, render sizing, camera smoothing, and tesseract geometry.
 - [x] GitHub Actions checks for shader validation, TypeScript, unit tests, and a production build.
+- [x] Pause the render loop on WebGL context loss and resume after the browser restores the context (runtime restoration testing remains outstanding).
 
 ## Validation and hardening
 
