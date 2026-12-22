@@ -176,18 +176,21 @@ See [Contributing](CONTRIBUTING.md) before opening a pull request. Report securi
 
 ## Publishing
 
-To publish from Windows PowerShell after the source changes have been merged into `main`:
+The GitHub Actions workflow in `.github/workflows/deploy-pages.yml` automatically builds the site and publishes `dist/` to `gh-pages` whenever a change is pushed to `main`. The workflow uses the repository's `GITHUB_TOKEN`; no personal access token or local deployment dependency is required.
+
+You can also start a deployment manually from **Actions → Deploy GitHub Pages → Run workflow**.
+
+For a local build preview:
 
 ```powershell
 git switch main
 git pull --ff-only origin main
 npm.cmd install
 npm.cmd run build -- --base=/NEURALVERSE/
-New-Item -Path .\dist\.nojekyll -ItemType File -Force
-npx.cmd --yes gh-pages -d dist -b gh-pages --dotfiles
+npm.cmd run preview
 ```
 
-The deployment command updates the generated `gh-pages` branch. It does not modify the source branch.
+The generated `dist/` directory is a deployment artifact. Do not commit it to `main`; the deployment workflow publishes it to `gh-pages`.
 
 ## License
 
