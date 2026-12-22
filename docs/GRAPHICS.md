@@ -38,7 +38,7 @@ The Kerr shader samples that evolving local plasma state at the geodesic disk-em
 
 ## Four-dimensional environment
 
-The tesseract is defined in four coordinates and rotated across all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW. Each plane has an independent user-controlled angular offset, composed with the animated T-dependent rotation before projection into 3D. The projected 1-skeleton contains 16 vertices and 32 edges. An optional 2-face layer displays all 24 square faces, while the fixed-W slice is also shown as a distinct projected 3D cube whose vertices and edges respond to the W slider. These are geometric construction layers, not extra dimensions rendered literally in three-dimensional space.
+The tesseract is defined in four coordinates and rotated across all six coordinate planes: XY, XZ, XW, YZ, YW, and ZW. Each plane has an independent user-controlled angular offset, composed with the animated T-dependent rotation before projection into 3D. The projected 1-skeleton contains 16 vertices and 32 edges. An optional 2-face layer displays all 24 square faces, while the fixed-W slice is also shown as a distinct projected 3D cube whose vertices and edges respond to the W slider. An optional four-arrow coordinate guide projects the X, Y, Z and W basis directions into the current 3D view; the W arrow is the current perspective projection of the fourth basis vector. These are geometric construction layers, not extra dimensions rendered literally in three-dimensional space.
 
 A unit 4D hypersphere satisfies:
 
