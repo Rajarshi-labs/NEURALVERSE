@@ -68,3 +68,9 @@ The W-slice cube and hypersphere are complementary views: the cube exposes the p
 The validation pipeline runs `glslangValidator` on extracted named and inline GLSL shader pairs, then performs TypeScript checking, unit tests and a Vite production build. Tests cover Kerr horizon and ISCO limits, local tetrad-to-Carter constant conversion, separated radial/polar potential consistency, finite RK4 integration, repeated equatorial disk crossings and plasma-model code paths.
 
 Shader syntax checks do not replace runtime compilation on every browser/WebGL driver, visual review, context-loss testing or GPU performance/thermal measurement.
+
+## Interactive controls and presets
+
+Both environments expose scientific readouts and on-demand model notes. Visualization presets can be saved to and restored from browser-local storage on the current device; the stored version is validated before it is applied. This data is local to the browser and is not synchronized between devices.
+
+The Kerr panel exposes spin, viewing inclination, disk radiance, and camera presets. The 4D panel exposes six plane-rotation offsets and separate visibility switches for vertices, edges, 2-faces, and the projected W-slice cube. These controls change the visualization state; they do not add new physical terms to the Kerr metric or change the topology of the mathematical tesseract.
