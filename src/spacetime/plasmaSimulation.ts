@@ -196,53 +196,75 @@ export class ShearingBoxMHD {
         const down = this.index(x, y - 1);
         const up = this.index(x, y + 1);
 
-        const grad = (field: Float32Array) => ({
-          x: (field[right] - field[left]) * inverseTwoDx,
-          y: (field[up] - field[down]) * inverseTwoDx,
-        });
-        const lap = (field: Float32Array) => (
-          field[left] + field[right] + field[down] + field[up] - 4 * field[index]
-        ) * inverseDx2;
+        const omegaGradX = (this.vorticity[right] - this.vorticity[left]) * inverseTwoDx;
+        const omegaGradY = (this.vorticity[up] - this.vorticity[down]) * inverseTwoDx;
+        const currentGradX = (this.current[right] - this.current[left]) * inverseTwoDx;
+        const currentGradY = (this.current[up] - this.current[down]) * inverseTwoDx;
+        const aGradX = (this.vectorPotential[right] - this.vectorPotential[left]) * inverseTwoDx;
+        const aGradY = (this.vectorPotential[up] - this.vectorPotential[down]) * inverseTwoDx;
+        const densityGradX = (this.density[right] - this.density[left]) * inverseTwoDx;
+        const densityGradY = (this.density[up] - this.density[down]) * inverseTwoDx;
+        const temperatureGradX = (this.temperature[right] - this.temperature[left]) * inverseTwoDx;
+        const temperatureGradY = (this.temperature[up] - this.temperature[down]) * inverseTwoDx;
 
-        const omegaGrad = grad(this.vorticity);
-        const currentGrad = grad(this.current);
-        const aGrad = grad(this.vectorPotential);
-        const densityGrad = grad(this.density);
-        const temperatureGrad = grad(this.temperature);
+        const lapOmega = (
+          this.vorticity[left] + this.vorticity[right]
+          + this.vorticity[down] + this.vorticity[up] - 4 * this.vorticity[index]
+        ) * inverseDx2;
+        const lapA = (
+          this.vectorPotential[left] + this.vectorPotential[right]
+          + this.vectorPotential[down] + this.vectorPotential[up]
+          - 4 * this.vectorPotential[index]
+        ) * inverseDx2;
+        const lapDensity = (
+          this.density[left] + this.density[right]
+          + this.density[down] + this.density[up] - 4 * this.density[index]
+        ) * inverseDx2;
+        const lapTemperature = (
+          this.temperature[left] + this.temperature[right]
+          + this.temperature[down] + this.temperature[up] - 4 * this.temperature[index]
+        ) * inverseDx2;
 
         const vx = this.velocityX[index];
         const vy = this.velocityY[index];
         const bx = this.magneticX[index];
         const by = this.magneticY[index];
-        const advectionOmega = vx * omegaGrad.x + vy * omegaGrad.y;
-        const lorentzCurl = bx * currentGrad.x + by * currentGrad.y;
+        const advectionOmega = vx * omegaGradX + vy * omegaGradY;
+        const lorentzCurl = bx * currentGradX + by * currentGradY;
         const forcing = 0.16 * Math.sin(TAU * 2 * x / n)
           * Math.cos(TAU * 3 * y / n + this.time * 0.55);
-        const nextOmega = this.vorticity[index] + dt * (
-          -advectionOmega + lorentzCurl + viscosity * lap(this.vorticity) + forcing
+        this.vorticityNext[index] = clamp(
+          this.vorticity[index] + dt * (
+            -advectionOmega + lorentzCurl + viscosity * lapOmega + forcing
+          ),
+          -36,
+          36,
         );
-        this.vorticityNext[index] = clamp(nextOmega, -36, 36);
 
-        const advectionA = vx * aGrad.x + vy * aGrad.y;
-        const nextA = this.vectorPotential[index] + dt * (
-          -advectionA + resistivity * lap(this.vectorPotential)
+        const advectionA = vx * aGradX + vy * aGradY;
+        this.vectorPotentialNext[index] = clamp(
+          this.vectorPotential[index] + dt * (-advectionA + resistivity * lapA),
+          -1.5,
+          1.5,
         );
-        this.vectorPotentialNext[index] = clamp(nextA, -1.5, 1.5);
 
-        const advectionDensity = vx * densityGrad.x + vy * densityGrad.y;
-        const nextDensity = this.density[index] + dt * (
-          -advectionDensity + scalarDiffusion * lap(this.density)
+        const advectionDensity = vx * densityGradX + vy * densityGradY;
+        this.densityNext[index] = clamp(
+          this.density[index] + dt * (-advectionDensity + scalarDiffusion * lapDensity),
+          0.22,
+          2.5,
         );
-        this.densityNext[index] = clamp(nextDensity, 0.22, 2.5);
 
-        const advectionTemperature = vx * temperatureGrad.x + vy * temperatureGrad.y;
+        const advectionTemperature = vx * temperatureGradX + vy * temperatureGradY;
         const radialEquilibrium = 1.0 + 0.13 * Math.sin(TAU * x / n);
-        const nextTemperature = this.temperature[index] + dt * (
-          -advectionTemperature
-          + scalarDiffusion * lap(this.temperature)
-          - coolingRate * (this.temperature[index] - radialEquilibrium)
+        this.temperatureNext[index] = clamp(
+          this.temperature[index] + dt * (
+            -advectionTemperature + scalarDiffusion * lapTemperature
+            - coolingRate * (this.temperature[index] - radialEquilibrium)
+          ),
+          0.28,
+          2.0,
         );
-        this.temperatureNext[index] = clamp(nextTemperature, 0.28, 2.0);
       }
     }
 
