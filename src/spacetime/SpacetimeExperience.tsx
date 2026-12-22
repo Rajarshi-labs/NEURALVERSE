@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { kerrFragmentShader, kerrVertexShader } from './KerrShader';
+import { ShearingBoxMHD } from './plasmaSimulation';
 import { TesseractWorld } from './TesseractWorld';
 import './SpacetimeExperience.css';
 import { calculateRenderSize } from './renderResolution';
@@ -161,8 +162,26 @@ export default function SpacetimeExperience() {
     renderer.domElement.style.height = '100%';
     host.appendChild(renderer.domElement);
 
+    const plasmaSimulation = new ShearingBoxMHD(64);
+    const plasmaTexture = new THREE.DataTexture(
+      plasmaSimulation.getTextureData(),
+      plasmaSimulation.size,
+      plasmaSimulation.size,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType,
+    );
+    plasmaTexture.colorSpace = THREE.NoColorSpace;
+    plasmaTexture.wrapS = THREE.RepeatWrapping;
+    plasmaTexture.wrapT = THREE.RepeatWrapping;
+    plasmaTexture.minFilter = THREE.LinearFilter;
+    plasmaTexture.magFilter = THREE.LinearFilter;
+    plasmaTexture.generateMipmaps = false;
+    plasmaTexture.unpackAlignment = 1;
+    plasmaTexture.needsUpdate = true;
+
     const uniforms = {
       uResolution: { value: new THREE.Vector2(1, 1) },
+      uPlasmaTexture: { value: plasmaTexture },
       uTime: { value: 0 },
       uYaw: { value: -0.16 },
       uPitch: { value: 0.72 },
@@ -205,6 +224,7 @@ export default function SpacetimeExperience() {
       setGraphicsError(true);
       fieldGeometry.dispose();
       fieldMaterial.dispose();
+      plasmaTexture.dispose();
       renderer.dispose();
       host.removeChild(renderer.domElement);
       return;
@@ -485,6 +505,8 @@ void main() {
       }
 
       if (stage === 'approach') {
+        plasmaSimulation.step(delta);
+        plasmaTexture.needsUpdate = true;
         cameraYaw = dampScalar(cameraYaw, yaw, delta, 9.0);
         cameraPitch = dampScalar(cameraPitch, pitch, delta, 9.0);
         cameraDistance = dampScalar(cameraDistance, distance, delta, 7.5);
@@ -567,6 +589,7 @@ void main() {
       tesseract.dispose();
       fieldGeometry.dispose();
       fieldMaterial.dispose();
+      plasmaTexture.dispose();
       composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
@@ -589,7 +612,7 @@ void main() {
           <RotateCcw size={14} /><span>NEURALVERSE</span>
         </button>
         <div className="spacetime-location">
-          {phase === 'approach' ? 'A JOURNEY THROUGH CURVED SPACETIME' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
+          {phase === 'approach' ? 'KERR SPACETIME / SPIN a* = 0.94' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
