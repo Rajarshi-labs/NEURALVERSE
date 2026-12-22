@@ -338,6 +338,7 @@ vec3 traceKerr(
   float diskCrossings = 0.0;
   bool captured = false;
   bool escaped = false;
+  bool hitDisk = false;
   vec3 result = vec3(0.0);
 
   for (int stepIndex = 0; stepIndex < MAX_RAY_STEPS; stepIndex++) {
@@ -396,8 +397,10 @@ vec3 traceKerr(
           a,
           diskCrossings
         );
+        hitDisk = true;
         break;
       }
+      if (diskCrossings >= float(MAX_DISK_CROSSINGS)) break;
     }
 
     state = nextState;
@@ -405,7 +408,7 @@ vec3 traceKerr(
   }
 
   if (captured) return vec3(0.0);
-  if (escaped) return result;
+  if (hitDisk || escaped) return result;
   // A ray that remains trapped near an unstable photon orbit after exhausting
   // the budget contributes no artificial circular halo.
   return vec3(0.0);
