@@ -3,6 +3,13 @@ import { FlyControls } from 'three/addons/controls/FlyControls.js';
 
 type Edge = [number, number];
 
+const COORDINATE_BASIS_4D: readonly (readonly number[])[] = [
+  [1, 0, 0, 0],
+  [0, 1, 0, 0],
+  [0, 0, 1, 0],
+  [0, 0, 0, 1],
+];
+
 export interface PlaneRotationOffsets {
   xy: number;
   xz: number;
@@ -960,12 +967,7 @@ export class TesseractWorld {
     this.tesseractNodes.visible = displayOptions.vertices;
     this.cellFaces.visible = displayOptions.cells;
     this.coordinateAxes.forEach((axis, index) => {
-      const basis = [
-        [1, 0, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 1, 0],
-        [0, 0, 0, 1],
-      ][index];
+      const basis = COORDINATE_BASIS_4D[index];
       if (!basis) return;
       const rotated = rotate4D(basis, t * Math.PI * 1.6,
         0.10 + Math.sin(t * Math.PI * 0.52) * 0.035,
