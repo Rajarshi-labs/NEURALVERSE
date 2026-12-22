@@ -28,6 +28,7 @@ interface SavedVisualizationPreset {
   viewInclination: number;
   observerDistance: number;
   diskExposure: number;
+  highOrderGain: number;
   timeSlice: number;
   eventTime: number;
   planeRotations: PlaneRotationOffsets;
@@ -44,6 +45,7 @@ function isSavedVisualizationPreset(value: unknown): value is SavedVisualization
     && typeof item.viewInclination === 'number' && Number.isFinite(item.viewInclination) && item.viewInclination >= 5 && item.viewInclination <= 85
     && typeof item.observerDistance === 'number' && Number.isFinite(item.observerDistance) && item.observerDistance >= 4.25 && item.observerDistance <= 62
     && typeof item.diskExposure === 'number' && Number.isFinite(item.diskExposure) && item.diskExposure >= 0.5 && item.diskExposure <= 3.2
+    && typeof item.highOrderGain === 'number' && Number.isFinite(item.highOrderGain) && item.highOrderGain >= 0.5 && item.highOrderGain <= 3.5
     && typeof item.timeSlice === 'number' && Number.isFinite(item.timeSlice) && item.timeSlice >= -1 && item.timeSlice <= 1
     && typeof item.eventTime === 'number' && Number.isFinite(item.eventTime) && item.eventTime >= -1 && item.eventTime <= 1
     && !!rotations && ['xy', 'xz', 'xw', 'yz', 'yw', 'zw'].every((key) =>
@@ -73,6 +75,7 @@ export default function SpacetimeExperience() {
   const [viewInclination, setViewInclination] = useState(49);
   const [observerDistance, setObserverDistance] = useState(46);
   const [diskExposure, setDiskExposure] = useState(1.65);
+  const [highOrderGain, setHighOrderGain] = useState(1.65);
   const [planeRotations, setPlaneRotations] = useState<PlaneRotationOffsets>({
     ...DEFAULT_PLANE_ROTATION_OFFSETS,
   });
@@ -101,6 +104,7 @@ export default function SpacetimeExperience() {
   const kerrSpinRef = useRef(kerrSpin);
   const inclinationRef = useRef(viewInclination);
   const diskExposureRef = useRef(diskExposure);
+  const highOrderGainRef = useRef(highOrderGain);
   const planeRotationsRef = useRef(planeRotations);
   const geometryLayersRef = useRef(geometryLayers);
 
@@ -114,6 +118,7 @@ export default function SpacetimeExperience() {
   kerrSpinRef.current = kerrSpin;
   inclinationRef.current = viewInclination;
   diskExposureRef.current = diskExposure;
+  highOrderGainRef.current = highOrderGain;
   planeRotationsRef.current = planeRotations;
   geometryLayersRef.current = geometryLayers;
 
@@ -192,6 +197,7 @@ export default function SpacetimeExperience() {
       viewInclination,
       observerDistance,
       diskExposure,
+      highOrderGain,
       timeSlice,
       eventTime,
       planeRotations,
@@ -203,7 +209,7 @@ export default function SpacetimeExperience() {
     } catch {
       setPresetMessage('PRESET STORAGE IS UNAVAILABLE');
     }
-  }, [kerrSpin, viewInclination, observerDistance, diskExposure, timeSlice, eventTime, planeRotations, geometryLayers]);
+  }, [kerrSpin, viewInclination, observerDistance, diskExposure, highOrderGain, timeSlice, eventTime, planeRotations, geometryLayers]);
 
   const restoreVisualizationPreset = useCallback(() => {
     try {
@@ -222,6 +228,7 @@ export default function SpacetimeExperience() {
       setObserverDistance(parsed.observerDistance);
       observerDistanceSetRef.current?.(parsed.observerDistance);
       setDiskExposure(parsed.diskExposure);
+      setHighOrderGain(parsed.highOrderGain);
       setTimeSlice(parsed.timeSlice);
       setEventTime(parsed.eventTime);
       eventTimeRef.current = parsed.eventTime;
@@ -308,6 +315,7 @@ export default function SpacetimeExperience() {
       uDistance: { value: 46 },
       uSpin: { value: kerrSpinRef.current },
       uDiskExposure: { value: diskExposureRef.current },
+      uHighOrderGain: { value: highOrderGainRef.current },
       uFade: { value: 0 },
       uRayStepLimit: { value: 8192 },
     };
@@ -668,6 +676,7 @@ void main() {
         cameraDistance = dampScalar(cameraDistance, distance, delta, 7.5);
         uniforms.uSpin.value = kerrSpinRef.current;
         uniforms.uDiskExposure.value = diskExposureRef.current;
+        uniforms.uHighOrderGain.value = highOrderGainRef.current;
         uniforms.uTime.value = elapsed;
         uniforms.uYaw.value = cameraYaw;
         uniforms.uPitch.value = cameraPitch;
@@ -884,6 +893,18 @@ void main() {
               onChange={(event) => setDiskExposure(Number(event.target.value))}
             />
           </label>
+          <label className="spacetime-range-control">
+            <span>HIGH-ORDER IMAGE GAIN <strong>{highOrderGain.toFixed(2)}×</strong></span>
+            <input
+              aria-label="Higher-order lensed disk image visibility gain"
+              type="range"
+              min="0.5"
+              max="3.5"
+              step="0.05"
+              value={highOrderGain}
+              onChange={(event) => setHighOrderGain(Number(event.target.value))}
+            />
+          </label>
           <div className="spacetime-kerr-readouts">
             <div><span>OUTER HORIZON r+</span><strong>{kerrOuterHorizonRadius(kerrSpin).toFixed(3)} M</strong></div>
             <div><span>PROGRADE ISCO</span><strong>{kerrProgradeIscoRadius(kerrSpin).toFixed(3)} M</strong></div>
@@ -900,6 +921,7 @@ void main() {
               setKerrSpin(0.94);
               setViewInclination(49);
               setDiskExposure(1.65);
+              setHighOrderGain(1.65);
               kerrPresetRef.current?.('cinematic');
               setPresetMessage('KERR DEFAULTS RESTORED');
             }}>RESET KERR</button>
@@ -1042,7 +1064,7 @@ void main() {
                 <div><span>PROGRADE ISCO</span><strong>{kerrProgradeIscoRadius(kerrSpin).toFixed(3)} M</strong></div>
                 <div><span>OBSERVER INCLINATION</span><strong>{viewInclination}°</strong></div>
               </div>
-              <p className="spacetime-science-caveat">The disk is driven by a reduced 2D Newtonian resistive-MHD patch model. This is not a global 3D GRMHD simulation or a full polarized relativistic radiative-transfer pipeline. DISK RADIANCE changes display exposure, not the underlying spacetime.</p>
+              <p className="spacetime-science-caveat">The disk is driven by a reduced 2D Newtonian resistive-MHD patch model. This is not a global 3D GRMHD simulation or a full polarized relativistic radiative-transfer pipeline. DISK RADIANCE and HIGH-ORDER IMAGE GAIN change display weighting, not the underlying spacetime or photon paths.</p>
             </>
           ) : (
             <>
