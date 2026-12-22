@@ -165,7 +165,7 @@ export default function SpacetimeExperience() {
       uResolution: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
       uYaw: { value: -0.16 },
-      uPitch: { value: 0.27 },
+      uPitch: { value: 0.46 },
       uDistance: { value: 46 },
       uMass: { value: 1.0 },
       uFade: { value: 0 },
@@ -284,7 +284,7 @@ void main() {
     composer.addPass(new OutputPass());
 
     let yaw = -0.16;
-    let pitch = 0.27;
+    let pitch = 0.46;
     let cameraYaw = yaw;
     let cameraPitch = pitch;
     let distance = 46;
@@ -319,7 +319,7 @@ void main() {
       introStartedAt = performance.now();
       introActive = true;
       yaw = -0.16;
-      pitch = 0.27;
+      pitch = 0.46;
       setDistance(46);
       nearHorizonState = false;
       setNearHorizon(false);
@@ -435,7 +435,7 @@ void main() {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
         const eased = 1 - Math.pow(1 - raw, 3);
         yaw = -0.16 + eased * 0.31;
-        pitch = 0.27 - eased * 0.075;
+        pitch = 0.46 - eased * 0.08;
         setDistance(46 - eased * 19);
         if (raw >= 1) introActive = false;
       }
@@ -445,7 +445,7 @@ void main() {
         transitionStartedAt = elapsed;
         if (stage === 'approach') {
           yaw = -0.16;
-          pitch = 0.27;
+          pitch = 0.46;
           setDistance(30);
           tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
