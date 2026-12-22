@@ -223,7 +223,8 @@ export default function SpacetimeExperience() {
       setPlaneRotations({ ...parsed.planeRotations });
       setGeometryLayers({ ...parsed.geometryLayers });
       setPresetMessage('PRESET RESTORED');
-      kerrPresetRef.current?.('cinematic');
+      // The inclination ref updates on the next React render; the Kerr camera
+      // eases toward it without overwriting the restored custom angle preset.
     } catch {
       setPresetMessage('PRESET COULD NOT BE READ');
     }
