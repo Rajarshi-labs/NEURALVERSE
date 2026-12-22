@@ -3,6 +3,38 @@ import { FlyControls } from 'three/addons/controls/FlyControls.js';
 
 type Edge = [number, number];
 
+const COORDINATE_BASIS_4D: readonly (readonly number[])[] = [
+  [1, 0, 0, 0],
+  [0, 1, 0, 0],
+  [0, 0, 1, 0],
+  [0, 0, 0, 1],
+];
+
+export interface PlaneRotationOffsets {
+  xy: number;
+  xz: number;
+  xw: number;
+  yz: number;
+  yw: number;
+  zw: number;
+}
+
+export const DEFAULT_PLANE_ROTATION_OFFSETS: PlaneRotationOffsets = {
+  xy: 0, xz: 0, xw: 0, yz: 0, yw: 0, zw: 0,
+};
+
+export interface TesseractDisplayOptions {
+  vertices: boolean;
+  edges: boolean;
+  cells: boolean;
+  slice: boolean;
+  axes: boolean;
+}
+
+export const DEFAULT_TESSERACT_DISPLAY_OPTIONS: TesseractDisplayOptions = {
+  vertices: true, edges: true, cells: false, slice: true, axes: false,
+};
+
 const bit = (value: number, axis: number) => (value >> axis) & 1;
 const sign = (value: number, axis: number) => (bit(value, axis) ? 1 : -1);
 
@@ -58,21 +90,22 @@ function rotatePlane(point: number[], a: number, b: number, angle: number): numb
 }
 
 export function rotate4D(
-  point: number[],
+  point: readonly number[],
   time: number,
   xwPhase: number,
   ywPhase: number,
   zwPhase: number,
+  offsets: PlaneRotationOffsets = DEFAULT_PLANE_ROTATION_OFFSETS,
 ): number[] {
   let output = [...point];
   // A general 4D rotation can be assembled from six independent coordinate
   // planes: XY, XZ, XW, YZ, YW and ZW.
-  output = rotatePlane(output, 0, 1, time * 0.045);
-  output = rotatePlane(output, 0, 2, time * 0.031 + zwPhase * 0.22);
-  output = rotatePlane(output, 0, 3, time * 0.086 + xwPhase * 0.55);
-  output = rotatePlane(output, 1, 2, time * 0.053 + ywPhase * 0.24);
-  output = rotatePlane(output, 1, 3, time * 0.067 + ywPhase * 0.42);
-  output = rotatePlane(output, 2, 3, time * 0.059 + zwPhase * 0.36);
+  output = rotatePlane(output, 0, 1, time * 0.045 + offsets.xy);
+  output = rotatePlane(output, 0, 2, time * 0.031 + zwPhase * 0.22 + offsets.xz);
+  output = rotatePlane(output, 0, 3, time * 0.086 + xwPhase * 0.55 + offsets.xw);
+  output = rotatePlane(output, 1, 2, time * 0.053 + ywPhase * 0.24 + offsets.yz);
+  output = rotatePlane(output, 1, 3, time * 0.067 + ywPhase * 0.42 + offsets.yw);
+  output = rotatePlane(output, 2, 3, time * 0.059 + zwPhase * 0.36 + offsets.zw);
   return output;
 }
 
@@ -118,6 +151,35 @@ export function makeHypercubeCells(): number[][] {
     const fixedSign = index % 2 === 0 ? -1 : 1;
     return cellVertexIndices(fixedAxis, fixedSign);
   });
+}
+
+/** Return the 24 square 2-faces of a tesseract as ordered vertex-index quads. */
+export function makeHypercubeFaces(): number[][] {
+  const faces: number[][] = [];
+  const corners: Array<[number, number]> = [
+    [-1, -1], [1, -1], [1, 1], [-1, 1],
+  ];
+  const indexFromCoordinate = (coordinate: number[]) =>
+    coordinate.reduce((index, value, axis) => index | (value > 0 ? 1 << axis : 0), 0);
+
+  for (let fixedA = 0; fixedA < 4; fixedA += 1) {
+    for (let fixedB = fixedA + 1; fixedB < 4; fixedB += 1) {
+      const varyingAxes = [0, 1, 2, 3].filter((axis) => axis !== fixedA && axis !== fixedB);
+      for (const signA of [-1, 1]) {
+        for (const signB of [-1, 1]) {
+          faces.push(corners.map(([first, second]) => {
+            const coordinate = [0, 0, 0, 0];
+            coordinate[fixedA] = signA;
+            coordinate[fixedB] = signB;
+            coordinate[varyingAxes[0]] = first;
+            coordinate[varyingAxes[1]] = second;
+            return indexFromCoordinate(coordinate);
+          }));
+        }
+      }
+    }
+  }
+  return faces;
 }
 
 export function hypersphereSliceRadius(normalizedW: number): number {
@@ -202,7 +264,7 @@ void main() {
 
   vec3 radiance = vec3(0.0);
   float transmittance = 1.0;
-  const int VOLUME_STEPS = 72;
+  const int VOLUME_STEPS = 96;
   float stepLength = segmentLength / float(VOLUME_STEPS);
   float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   float temporalPhase = uTime * 0.035 + uEventTime * 2.6 + uSlice * 0.9;
@@ -233,8 +295,8 @@ void main() {
     float boundary = 1.0 - smoothstep(0.55, 1.02, radius);
 
     float cloudBody = smoothstep(0.34, 0.72, cloudA);
-    float density = (cloudBody * 0.34 + ridge * 0.20 + microRidge * 0.12) * boundary;
-    density = clamp(density, 0.0, 0.74);
+    float density = (cloudBody * 0.24 + ridge * 0.29 + microRidge * 0.19) * boundary;
+    density = clamp(density, 0.0, 0.72);
 
     vec3 abyss = vec3(0.002, 0.008, 0.018);
     vec3 deepTeal = vec3(0.009, 0.060, 0.095);
@@ -254,7 +316,7 @@ void main() {
                   + ice * microRidge * 1.15
                   + champagne * ridge * microRidge * 0.32;
     vec3 scattered = sampleColor * phaseLight * localLight * 1.22 + emission;
-    float sampleAlpha = 1.0 - exp(-density * stepLength * 0.82);
+    float sampleAlpha = 1.0 - exp(-density * stepLength * 0.96);
     radiance += transmittance * scattered * sampleAlpha;
     transmittance *= 1.0 - sampleAlpha;
   }
@@ -267,7 +329,7 @@ void main() {
   vec3 lightDirection = normalize(vec3(-0.48, 0.68, 0.55));
   float specular = pow(max(0.0, dot(reflect(-lightDirection, N), V)), 42.0);
 
-  vec3 linearColor = radiance * 2.55;
+  vec3 linearColor = radiance * 3.15;
   float luminance = dot(linearColor, vec3(0.2126, 0.7152, 0.0722));
   float shoulder = 1.0 / (1.0 + luminance * 0.58);
   vec3 color = linearColor * shoulder;
@@ -420,15 +482,18 @@ export class TesseractWorld {
 
   private readonly hypercubeVertices = makeHypercubeVertices();
   private readonly hypercubeEdges = makeHypercubeEdges();
+  private readonly cubeVertices = makeCubeVertices(0);
+  private readonly cubeEdges = makeCubeEdges();
+  private readonly hypercubeFaces = makeHypercubeFaces();
   private readonly dummy = new THREE.Object3D();
-  private readonly edgeGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 12, 1, false);
-  private readonly nodeGeometry = new THREE.SphereGeometry(0.046, 20, 16);
+  private readonly edgeGeometry = new THREE.CylinderGeometry(0.017, 0.017, 1, 16, 1, false);
+  private readonly nodeGeometry = new THREE.SphereGeometry(0.060, 24, 18);
   private readonly edgeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 0.58,
     roughness: 0.24,
     emissive: 0x1a4657,
-    emissiveIntensity: 1.15,
+    emissiveIntensity: 1.72,
     toneMapped: false,
   });
   private readonly nodeMaterial = new THREE.MeshStandardMaterial({
@@ -436,11 +501,19 @@ export class TesseractWorld {
     metalness: 0.36,
     roughness: 0.19,
     emissive: 0x315b68,
-    emissiveIntensity: 1.25,
+    emissiveIntensity: 1.88,
     toneMapped: false,
   });
   private readonly tesseractEdges: THREE.InstancedMesh;
   private readonly tesseractNodes: THREE.InstancedMesh;
+  private readonly sliceEdges: THREE.InstancedMesh;
+  private readonly sliceNodes: THREE.InstancedMesh;
+  private readonly sliceEdgeMaterial: THREE.MeshBasicMaterial;
+  private readonly sliceNodeMaterial: THREE.MeshBasicMaterial;
+  private readonly cellFaceGeometry: THREE.BufferGeometry;
+  private readonly cellFaceMaterial: THREE.MeshBasicMaterial;
+  private readonly cellFaces: THREE.Mesh;
+  private readonly coordinateAxes: THREE.ArrowHelper[];
   private readonly hypersphere: THREE.Mesh;
   private readonly hypersphereAura: THREE.Mesh;
   private readonly auraUniforms: { uTime: { value: number }; uEventTime: { value: number } };
@@ -495,6 +568,20 @@ export class TesseractWorld {
     this.nebula.frustumCulled = false;
     this.scene.add(this.nebula);
     this.camera.lookAt(0, 0, 0);
+
+    // Four projected basis arrows make the coordinate system legible in 3D.
+    // X/Y/Z are spatial basis vectors; W is shown as its current 4D projection.
+    this.coordinateAxes = [
+      new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), 2.2, 0xe77878, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 0), 2.2, 0x83c89a, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 0), 2.2, 0x83b9ef, 0.24, 0.12),
+      new THREE.ArrowHelper(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 0, 0), 2.2, 0xe6bd86, 0.24, 0.12),
+    ];
+    this.coordinateAxes.forEach((axis) => {
+      axis.visible = false;
+      axis.renderOrder = 10;
+      this.scene.add(axis);
+    });
 
     this.scene.add(new THREE.AmbientLight(0x7894a6, 0.23));
     const keyLight = new THREE.PointLight(0x77c4d4, 38, 65, 1.8);
@@ -580,6 +667,64 @@ export class TesseractWorld {
       this.tesseractNodes.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
     this.scene.add(this.tesseractNodes);
+
+    // The fixed-W slice is rendered as its own projected 3D cube. This makes
+    // the W slider spatially legible instead of changing only the volume.
+    this.sliceEdgeMaterial = new THREE.MeshBasicMaterial({
+      color: 0x91dbe3,
+      transparent: true,
+      opacity: 0.96,
+      toneMapped: false,
+    });
+    this.sliceNodeMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf0c58d,
+      toneMapped: false,
+    });
+    this.sliceEdges = new THREE.InstancedMesh(
+      this.edgeGeometry,
+      this.sliceEdgeMaterial,
+      this.cubeEdges.length,
+    );
+    this.sliceEdges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sliceEdges.frustumCulled = false;
+    this.sliceEdges.renderOrder = 5;
+    this.sliceNodes = new THREE.InstancedMesh(
+      this.nodeGeometry,
+      this.sliceNodeMaterial,
+      this.cubeVertices.length,
+    );
+    this.sliceNodes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sliceNodes.frustumCulled = false;
+    this.sliceNodes.renderOrder = 6;
+    this.scene.add(this.sliceEdges, this.sliceNodes);
+
+    // The optional 2-skeleton layer contains the 24 square faces of the
+    // tesseract. It is hidden by default so it cannot wash out the projection.
+    this.cellFaceGeometry = new THREE.BufferGeometry();
+    this.cellFaceGeometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(this.hypercubeFaces.length * 4 * 3), 3),
+    );
+    const faceIndices: number[] = [];
+    this.hypercubeFaces.forEach((_, faceIndex) => {
+      const base = faceIndex * 4;
+      faceIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+    this.cellFaceGeometry.setIndex(faceIndices);
+    this.cellFaceMaterial = new THREE.MeshBasicMaterial({
+      color: 0x5798aa,
+      transparent: true,
+      opacity: 0.052,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    this.cellFaces = new THREE.Mesh(this.cellFaceGeometry, this.cellFaceMaterial);
+    this.cellFaces.visible = false;
+    this.cellFaces.frustumCulled = false;
+    this.cellFaces.renderOrder = 1;
+    this.scene.add(this.cellFaces);
 
     // Two spatially offset temporal silhouettes show earlier orientations
     // without adding a stack of overlapping wireframe cages.
@@ -810,8 +955,34 @@ export class TesseractWorld {
     this.controls.enabled = false;
   }
 
-  update(elapsed: number, timeSlice: number, eventTime: number) {
+  update(
+    elapsed: number,
+    timeSlice: number,
+    eventTime: number,
+    rotationOffsets: PlaneRotationOffsets = DEFAULT_PLANE_ROTATION_OFFSETS,
+    displayOptions: TesseractDisplayOptions = DEFAULT_TESSERACT_DISPLAY_OPTIONS,
+  ) {
     const t = THREE.MathUtils.clamp(eventTime, -1, 1);
+    this.tesseractEdges.visible = displayOptions.edges;
+    this.tesseractNodes.visible = displayOptions.vertices;
+    this.cellFaces.visible = displayOptions.cells;
+    this.coordinateAxes.forEach((axis, index) => {
+      const basis = COORDINATE_BASIS_4D[index];
+      if (!basis) return;
+      const rotated = rotate4D(basis, t * Math.PI * 1.6,
+        0.10 + Math.sin(t * Math.PI * 0.52) * 0.035,
+        0.08 + Math.sin(t * Math.PI * 0.43 + 1.1) * 0.030,
+        0.06 + Math.sin(t * Math.PI * 0.38 + 2.0) * 0.025,
+        rotationOffsets);
+      const projectedAxis = project4D(rotated, 2.2);
+      const axisLength = projectedAxis.length();
+      if (axisLength > 1e-4) {
+        axis.position.set(0, 0, 0);
+        axis.setDirection(projectedAxis.normalize());
+        axis.setLength(axisLength, 0.24, 0.12);
+      }
+      axis.visible = displayOptions.axes;
+    });
     // T is an actual state coordinate: when playback is paused, the main
     // 4D projection holds its exact orientation. Ambient plasma still flows.
     this.updateCameraTransition(elapsed);
@@ -821,9 +992,19 @@ export class TesseractWorld {
     const zwPhase = 0.06 + Math.sin(t * Math.PI * 0.38 + 2.0) * 0.025;
 
     const projected = this.hypercubeVertices.map((vertex) => {
-      const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase);
+      const rotated = rotate4D(vertex, time, xwPhase, ywPhase, zwPhase, rotationOffsets);
       return project4D(rotated, 2.92);
     });
+
+    const facePositions = this.cellFaceGeometry.getAttribute('position') as THREE.BufferAttribute;
+    this.hypercubeFaces.forEach((face, faceIndex) => {
+      face.forEach((vertexIndex, cornerIndex) => {
+        const point = projected[vertexIndex];
+        facePositions.setXYZ(faceIndex * 4 + cornerIndex, point.x, point.y, point.z);
+      });
+    });
+    facePositions.needsUpdate = true;
+    this.cellFaceGeometry.computeVertexNormals();
 
     this.hypercubeEdges.forEach(([a, b], index) => {
       setCylinderBetween(this.dummy, projected[a], projected[b]);
@@ -854,7 +1035,7 @@ export class TesseractWorld {
         -age * 0.44,
       );
       const echoProjected = this.hypercubeVertices.map((vertex) => {
-        return project4D(rotate4D(vertex, echoTime, echoXw, echoYw, echoZw), 2.92).add(trailOffset);
+        return project4D(rotate4D(vertex, echoTime, echoXw, echoYw, echoZw, rotationOffsets), 2.92).add(trailOffset);
       });
       this.hypercubeEdges.forEach(([a, b], edgeIndex) => {
         setCylinderBetween(this.dummy, echoProjected[a], echoProjected[b]);
@@ -868,6 +1049,27 @@ export class TesseractWorld {
 
     const normalizedW = THREE.MathUtils.clamp(timeSlice, -1, 1);
     const sliceRadius = 4.45 * hypersphereSliceRadius(normalizedW);
+    const showSlice = displayOptions.slice && sliceRadius > 0.12;
+    const sliceProjected = makeCubeVertices(normalizedW).map((vertex) =>
+      project4D(rotate4D(vertex, time, xwPhase, ywPhase, zwPhase, rotationOffsets), 2.92)
+    );
+    this.cubeEdges.forEach(([a, b], index) => {
+      setCylinderBetween(this.dummy, sliceProjected[a], sliceProjected[b]);
+      this.dummy.scale.x = 1.18;
+      this.dummy.scale.z = 1.18;
+      this.dummy.updateMatrix();
+      this.sliceEdges.setMatrixAt(index, this.dummy.matrix);
+    });
+    sliceProjected.forEach((point, index) => {
+      this.dummy.position.copy(point);
+      this.dummy.scale.setScalar(0.88);
+      this.dummy.updateMatrix();
+      this.sliceNodes.setMatrixAt(index, this.dummy.matrix);
+    });
+    this.sliceEdges.visible = showSlice;
+    this.sliceNodes.visible = showSlice;
+    this.sliceEdges.instanceMatrix.needsUpdate = true;
+    this.sliceNodes.instanceMatrix.needsUpdate = true;
     this.hypersphere.visible = sliceRadius > 0.035;
     this.hypersphere.scale.setScalar(Math.max(0.001, sliceRadius));
     this.hypersphereAura.visible = this.hypersphere.visible;
@@ -999,6 +1201,19 @@ export class TesseractWorld {
     this.beamGeometry.dispose();
     this.tesseractEdges.dispose();
     this.tesseractNodes.dispose();
+    this.coordinateAxes.forEach((axis) => {
+      this.scene.remove(axis);
+      axis.line.geometry.dispose();
+      (axis.line.material as THREE.Material).dispose();
+      axis.cone.geometry.dispose();
+      (axis.cone.material as THREE.Material).dispose();
+    });
+    this.sliceEdges.dispose();
+    this.sliceNodes.dispose();
+    this.sliceEdgeMaterial.dispose();
+    this.sliceNodeMaterial.dispose();
+    this.cellFaceGeometry.dispose();
+    this.cellFaceMaterial.dispose();
 
     this.hypersphere.geometry.dispose();
     (this.hypersphere.material as THREE.Material).dispose();

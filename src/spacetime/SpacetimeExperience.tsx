@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize2, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Info, Maximize2, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -8,12 +8,58 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { kerrFragmentShader, kerrVertexShader } from './KerrShader';
 import { ShearingBoxMHD } from './plasmaSimulation';
-import { TesseractWorld } from './TesseractWorld';
+import {
+  DEFAULT_PLANE_ROTATION_OFFSETS,
+  DEFAULT_TESSERACT_DISPLAY_OPTIONS,
+  TesseractWorld,
+  type PlaneRotationOffsets,
+  type TesseractDisplayOptions,
+} from './TesseractWorld';
+import { kerrOuterHorizonRadius, kerrProgradeIscoRadius } from './kerrGeodesic';
 import './SpacetimeExperience.css';
 import { calculateRenderSize } from './renderResolution';
 import { dampScalar } from './cameraSmoothing';
 
 type Phase = 'approach' | 'tesseract';
+
+interface SavedVisualizationPreset {
+  version: 1;
+  kerrSpin: number;
+  viewInclination: number;
+  observerDistance: number;
+  diskExposure: number;
+  highOrderGain: number;
+  timeSlice: number;
+  eventTime: number;
+  planeRotations: PlaneRotationOffsets;
+  geometryLayers: TesseractDisplayOptions;
+}
+
+function isSavedVisualizationPreset(value: unknown): value is SavedVisualizationPreset {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<SavedVisualizationPreset>;
+  const rotations = item.planeRotations;
+  const layers = item.geometryLayers;
+  return item.version === 1
+    && typeof item.kerrSpin === 'number' && Number.isFinite(item.kerrSpin) && item.kerrSpin >= 0 && item.kerrSpin <= 0.998
+    && typeof item.viewInclination === 'number' && Number.isFinite(item.viewInclination) && item.viewInclination >= 5 && item.viewInclination <= 85
+    && typeof item.observerDistance === 'number' && Number.isFinite(item.observerDistance) && item.observerDistance >= 4.25 && item.observerDistance <= 62
+    && typeof item.diskExposure === 'number' && Number.isFinite(item.diskExposure) && item.diskExposure >= 0.5 && item.diskExposure <= 3.2
+    && typeof item.highOrderGain === 'number' && Number.isFinite(item.highOrderGain) && item.highOrderGain >= 0.5 && item.highOrderGain <= 3.5
+    && typeof item.timeSlice === 'number' && Number.isFinite(item.timeSlice) && item.timeSlice >= -1 && item.timeSlice <= 1
+    && typeof item.eventTime === 'number' && Number.isFinite(item.eventTime) && item.eventTime >= -1 && item.eventTime <= 1
+    && !!rotations && ['xy', 'xz', 'xw', 'yz', 'yw', 'zw'].every((key) =>
+      typeof rotations[key as keyof PlaneRotationOffsets] === 'number'
+      && Number.isFinite(rotations[key as keyof PlaneRotationOffsets])
+      && Math.abs(rotations[key as keyof PlaneRotationOffsets]) <= Math.PI
+    )
+    && !!layers
+    && ['vertices', 'edges', 'cells', 'slice', 'axes'].every((key) =>
+      typeof layers[key as keyof TesseractDisplayOptions] === 'boolean'
+    );
+}
+
+const PRESET_STORAGE_KEY = 'neuralverse.visualization-preset.v1';
 
 export default function SpacetimeExperience() {
   const [phase, setPhase] = useState<Phase>('approach');
@@ -25,6 +71,19 @@ export default function SpacetimeExperience() {
   const [cinematicQuality, setCinematicQuality] = useState(true);
   const [insideVolume, setInsideVolume] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+  const [kerrSpin, setKerrSpin] = useState(0.94);
+  const [viewInclination, setViewInclination] = useState(49);
+  const [observerDistance, setObserverDistance] = useState(46);
+  const [diskExposure, setDiskExposure] = useState(1.65);
+  const [highOrderGain, setHighOrderGain] = useState(1.65);
+  const [planeRotations, setPlaneRotations] = useState<PlaneRotationOffsets>({
+    ...DEFAULT_PLANE_ROTATION_OFFSETS,
+  });
+  const [geometryLayers, setGeometryLayers] = useState<TesseractDisplayOptions>({
+    ...DEFAULT_TESSERACT_DISPLAY_OPTIONS,
+  });
+  const [scienceInfoOpen, setScienceInfoOpen] = useState(false);
+  const [presetMessage, setPresetMessage] = useState('');
 
   const hostRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>(phase);
@@ -40,6 +99,14 @@ export default function SpacetimeExperience() {
   const restartRef = useRef<(() => void) | null>(null);
   const spatialViewResetRef = useRef<(() => void) | null>(null);
   const spatialViewEnterRef = useRef<((normalizedW: number) => boolean) | null>(null);
+  const kerrPresetRef = useRef<((preset: 'cinematic' | 'face-on' | 'edge-on') => void) | null>(null);
+  const observerDistanceSetRef = useRef<((distance: number) => void) | null>(null);
+  const kerrSpinRef = useRef(kerrSpin);
+  const inclinationRef = useRef(viewInclination);
+  const diskExposureRef = useRef(diskExposure);
+  const highOrderGainRef = useRef(highOrderGain);
+  const planeRotationsRef = useRef(planeRotations);
+  const geometryLayersRef = useRef(geometryLayers);
 
   phaseRef.current = phase;
   timeSliceRef.current = timeSlice;
@@ -48,6 +115,12 @@ export default function SpacetimeExperience() {
   cinematicQualityRef.current = cinematicQuality;
   insideVolumeRef.current = insideVolume;
   sceneReadyRef.current = sceneReady;
+  kerrSpinRef.current = kerrSpin;
+  inclinationRef.current = viewInclination;
+  diskExposureRef.current = diskExposure;
+  highOrderGainRef.current = highOrderGain;
+  planeRotationsRef.current = planeRotations;
+  geometryLayersRef.current = geometryLayers;
 
   const enterTesseract = useCallback(() => {
     phaseRef.current = 'tesseract';
@@ -115,6 +188,60 @@ export default function SpacetimeExperience() {
     cinematicQualityRef.current = next;
     setCinematicQuality(next);
     resizeSceneRef.current?.();
+  }, []);
+
+  const saveVisualizationPreset = useCallback(() => {
+    const preset: SavedVisualizationPreset = {
+      version: 1,
+      kerrSpin,
+      viewInclination,
+      observerDistance,
+      diskExposure,
+      highOrderGain,
+      timeSlice,
+      eventTime,
+      planeRotations,
+      geometryLayers,
+    };
+    try {
+      window.localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(preset));
+      setPresetMessage('PRESET SAVED ON THIS DEVICE');
+    } catch {
+      setPresetMessage('PRESET STORAGE IS UNAVAILABLE');
+    }
+  }, [kerrSpin, viewInclination, observerDistance, diskExposure, highOrderGain, timeSlice, eventTime, planeRotations, geometryLayers]);
+
+  const restoreVisualizationPreset = useCallback(() => {
+    try {
+      const stored = window.localStorage.getItem(PRESET_STORAGE_KEY);
+      if (!stored) {
+        setPresetMessage('NO SAVED PRESET FOUND');
+        return;
+      }
+      const parsed: unknown = JSON.parse(stored);
+      if (!isSavedVisualizationPreset(parsed)) {
+        setPresetMessage('SAVED PRESET IS INVALID');
+        return;
+      }
+      setKerrSpin(parsed.kerrSpin);
+      setViewInclination(parsed.viewInclination);
+      setObserverDistance(parsed.observerDistance);
+      observerDistanceSetRef.current?.(parsed.observerDistance);
+      setDiskExposure(parsed.diskExposure);
+      setHighOrderGain(parsed.highOrderGain);
+      setTimeSlice(parsed.timeSlice);
+      setEventTime(parsed.eventTime);
+      eventTimeRef.current = parsed.eventTime;
+      setTimePlaying(false);
+      timePlayingRef.current = false;
+      setPlaneRotations({ ...parsed.planeRotations });
+      setGeometryLayers({ ...parsed.geometryLayers });
+      setPresetMessage('PRESET RESTORED');
+      // The inclination ref updates on the next React render; the Kerr camera
+      // eases toward it without overwriting the restored custom angle preset.
+    } catch {
+      setPresetMessage('PRESET COULD NOT BE READ');
+    }
   }, []);
 
   const toggleFullscreen = useCallback(async () => {
@@ -186,7 +313,9 @@ export default function SpacetimeExperience() {
       uYaw: { value: -0.16 },
       uPitch: { value: 0.72 },
       uDistance: { value: 46 },
-      uSpin: { value: 0.94 },
+      uSpin: { value: kerrSpinRef.current },
+      uDiskExposure: { value: diskExposureRef.current },
+      uHighOrderGain: { value: highOrderGainRef.current },
       uFade: { value: 0 },
       uRayStepLimit: { value: 8192 },
     };
@@ -233,7 +362,7 @@ export default function SpacetimeExperience() {
     const renderPass = new RenderPass(blackHoleScene, blackHoleCamera);
     const composer = new EffectComposer(renderer);
     composer.addPass(renderPass);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.10, 0.16, 1.18);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.28, 0.92);
     composer.addPass(bloom);
     const transitionPass = new ShaderPass({
       uniforms: {
@@ -304,7 +433,7 @@ void main() {
     composer.addPass(new OutputPass());
 
     let yaw = -0.16;
-    let pitch = 0.72;
+    let pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
     let cameraYaw = yaw;
     let cameraPitch = pitch;
     let distance = 46;
@@ -323,8 +452,9 @@ void main() {
     let tesseractEntryStart: number | null = null;
     let tesseractEntryActive = false;
 
-    const setDistance = (next: number) => {
+    const setDistance = (next: number, syncControl = false) => {
       distance = Math.max(4.25, Math.min(62, next));
+      if (syncControl) setObserverDistance(distance);
       if (distanceReadoutRef.current) {
         distanceReadoutRef.current.textContent = distance.toFixed(1) + ' M';
       }
@@ -339,12 +469,35 @@ void main() {
       introStartedAt = performance.now();
       introActive = true;
       yaw = -0.16;
-      pitch = 0.72;
-      setDistance(46);
+      pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
+      setDistance(46, true);
       nearHorizonState = false;
       setNearHorizon(false);
     };
     restartRef.current = resetCamera;
+    observerDistanceSetRef.current = (nextDistance) => {
+      introActive = false;
+      setDistance(nextDistance, true);
+    };
+    kerrPresetRef.current = (preset) => {
+      introActive = false;
+      if (preset === 'face-on') {
+        yaw = -0.18;
+        pitch = 1.48;
+        setDistance(24, true);
+      } else if (preset === 'edge-on') {
+        yaw = -0.08;
+        pitch = 0.08;
+        setDistance(25, true);
+      } else {
+        yaw = -0.16;
+        pitch = Math.PI / 2 - 49 * Math.PI / 180;
+        setDistance(27, true);
+      }
+      const nextInclination = THREE.MathUtils.clamp(90 - pitch * 180 / Math.PI, 5, 85);
+      inclinationRef.current = nextInclination;
+      setViewInclination(Math.round(nextInclination));
+    };
     setDistance(distance);
 
     const gl = renderer.getContext();
@@ -390,7 +543,10 @@ void main() {
       const dx = event.clientX - pointerDown.x;
       const dy = event.clientY - pointerDown.y;
       yaw -= dx * 0.0038;
-      pitch = Math.max(-1.18, Math.min(1.18, pitch + dy * 0.0038));
+      pitch = Math.max(0.08, Math.min(1.48, pitch + dy * 0.0038));
+      const nextInclination = THREE.MathUtils.clamp(90 - pitch * 180 / Math.PI, 5, 85);
+      inclinationRef.current = nextInclination;
+      setViewInclination(Math.round(nextInclination));
       pointerDown = { x: event.clientX, y: event.clientY };
     };
     const onPointerUp = () => {
@@ -400,7 +556,7 @@ void main() {
       event.preventDefault();
       if (phaseRef.current === 'approach') {
         introActive = false;
-        setDistance(distance + event.deltaY * 0.018);
+        setDistance(distance + event.deltaY * 0.018, true);
       } else {
         const forward = new THREE.Vector3();
         tesseract.camera.getWorldDirection(forward);
@@ -455,9 +611,13 @@ void main() {
         const raw = Math.min(1, Math.max(0, (performance.now() - introStartedAt) / introDuration));
         const eased = 1 - Math.pow(1 - raw, 3);
         yaw = -0.16 + eased * 0.31;
-        pitch = 0.72 - eased * 0.09;
+        const targetPitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
+        pitch = targetPitch + (1 - eased) * 0.09;
         setDistance(46 - eased * 19);
-        if (raw >= 1) introActive = false;
+        if (raw >= 1) {
+          introActive = false;
+          setDistance(27, true);
+        }
       }
 
       if (stage !== phaseAtLastRender) {
@@ -465,15 +625,15 @@ void main() {
         transitionStartedAt = elapsed;
         if (stage === 'approach') {
           yaw = -0.16;
-          pitch = 0.72;
-          setDistance(30);
+          pitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
+          setDistance(30, true);
           tesseract.cancelCameraTransition();
           tesseract.controls.enabled = false;
           tesseractEntryActive = false;
           tesseractEntryStart = null;
-          bloom.strength = 0.10;
-          bloom.radius = 0.16;
-          bloom.threshold = 1.18;
+          bloom.strength = 0.22;
+          bloom.radius = 0.28;
+          bloom.threshold = 0.92;
           cinematicGradePass.uniforms.uStrength.value = 0;
           renderPass.scene = blackHoleScene;
           renderPass.camera = blackHoleCamera;
@@ -508,8 +668,15 @@ void main() {
         plasmaSimulation.step(delta);
         plasmaTexture.needsUpdate = true;
         cameraYaw = dampScalar(cameraYaw, yaw, delta, 9.0);
+        if (!pointerDown && !introActive) {
+          const targetPitch = Math.PI / 2 - inclinationRef.current * Math.PI / 180;
+          pitch = dampScalar(pitch, targetPitch, delta, 5.0);
+        }
         cameraPitch = dampScalar(cameraPitch, pitch, delta, 9.0);
         cameraDistance = dampScalar(cameraDistance, distance, delta, 7.5);
+        uniforms.uSpin.value = kerrSpinRef.current;
+        uniforms.uDiskExposure.value = diskExposureRef.current;
+        uniforms.uHighOrderGain.value = highOrderGainRef.current;
         uniforms.uTime.value = elapsed;
         uniforms.uYaw.value = cameraYaw;
         uniforms.uPitch.value = cameraPitch;
@@ -551,7 +718,13 @@ void main() {
             setEventTime(nextEventTime);
           }
         }
-        tesseract.update(elapsed, timeSliceRef.current, eventTimeRef.current);
+        tesseract.update(
+          elapsed,
+          timeSliceRef.current,
+          eventTimeRef.current,
+          planeRotationsRef.current,
+          geometryLayersRef.current,
+        );
       }
 
       if (transitionStartedAt !== null) {
@@ -574,6 +747,8 @@ void main() {
 
     return () => {
       restartRef.current = null;
+      kerrPresetRef.current = null;
+      observerDistanceSetRef.current = null;
       spatialViewResetRef.current = null;
       spatialViewEnterRef.current = null;
       resizeSceneRef.current = null;
@@ -615,15 +790,28 @@ void main() {
           {phase === 'approach' ? 'KERR SPACETIME / SPIN a* = 0.94' : 'FOUR SPATIAL DIMENSIONS / ONE TEMPORAL AXIS'}
         </div>
         <div className="spacetime-top-right">
+          <button
+            className="spacetime-icon-button spacetime-info-button"
+            onClick={() => setScienceInfoOpen((open) => !open)}
+            aria-label={scienceInfoOpen ? 'Close scientific notes' : 'Open scientific notes'}
+            aria-expanded={scienceInfoOpen}
+            title="Scientific notes and model limitations"
+          >
+            <Info size={15} />
+          </button>
           <span className="spacetime-live"><i />{phase === 'approach' ? 'EVENT HORIZON' : 'TESSERACT FIELD'}</span>
           <button
               className={`spacetime-quality-button ${cinematicQuality ? 'is-active' : ''}`}
               onClick={toggleCinematicQuality}
               aria-pressed={cinematicQuality}
-              title={cinematicQuality ? 'Maximum 4K Kerr rendering enabled' : 'Enable maximum 4K Kerr rendering'}
+              title={phase === 'approach'
+              ? (cinematicQuality ? 'Maximum cinematic Kerr rendering enabled' : 'Enable maximum cinematic Kerr rendering')
+              : (cinematicQuality ? 'Maximum spatial rendering enabled' : 'Enable maximum spatial rendering')}
             >
               <Sparkles size={12} />
-              {cinematicQuality ? 'MAXIMUM 4K · KERR' : 'BALANCED KERR'}
+              {phase === 'approach'
+                ? (cinematicQuality ? 'MAXIMUM 4K · KERR' : 'BALANCED KERR')
+                : (cinematicQuality ? 'MAXIMUM 4D' : 'BALANCED 4D')}
           </button>
           <span className="spacetime-resolution-readout" ref={resolutionReadoutRef}>4K KERR TARGET</span>
           <button className="spacetime-icon-button" onClick={toggleFullscreen} aria-label="Toggle fullscreen">
@@ -645,6 +833,100 @@ void main() {
           <div className="spacetime-distance"><span>OBSERVER DISTANCE</span><strong ref={distanceReadoutRef}>46.0 M</strong></div>
           {nearHorizon && <button className="spacetime-cross" onClick={enterTesseract}>CROSS THE HORIZON <b>↗</b></button>}
         </div>
+      )}
+
+      {phase === 'approach' && (
+        <aside className="spacetime-kerr-panel" aria-label="Kerr black hole controls">
+          <div className="spacetime-panel-heading">
+            <span>KERR PARAMETERS</span>
+            <small>G = M = c = 1</small>
+          </div>
+          <label className="spacetime-range-control">
+            <span>BLACK-HOLE SPIN <strong>{kerrSpin.toFixed(3)}</strong></span>
+            <input
+              aria-label="Kerr dimensionless spin"
+              type="range"
+              min="0"
+              max="0.998"
+              step="0.001"
+              value={kerrSpin}
+              onChange={(event) => setKerrSpin(Number(event.target.value))}
+            />
+          </label>
+          <label className="spacetime-range-control">
+            <span>VIEW INCLINATION <strong>{viewInclination}°</strong></span>
+            <input
+              aria-label="Observer inclination from black-hole spin axis"
+              type="range"
+              min="5"
+              max="85"
+              step="1"
+              value={viewInclination}
+              onChange={(event) => setViewInclination(Number(event.target.value))}
+            />
+          </label>
+          <label className="spacetime-range-control">
+            <span>OBSERVER DISTANCE <strong>{observerDistance.toFixed(1)} M</strong></span>
+            <input
+              aria-label="Observer distance in gravitational radii"
+              type="range"
+              min="4.25"
+              max="62"
+              step="0.25"
+              value={observerDistance}
+              onChange={(event) => {
+                const nextDistance = Number(event.target.value);
+                setObserverDistance(nextDistance);
+                observerDistanceSetRef.current?.(nextDistance);
+              }}
+            />
+          </label>
+          <label className="spacetime-range-control">
+            <span>DISK RADIANCE <strong>{diskExposure.toFixed(2)}×</strong></span>
+            <input
+              aria-label="Accretion disk radiance multiplier"
+              type="range"
+              min="0.5"
+              max="3.2"
+              step="0.05"
+              value={diskExposure}
+              onChange={(event) => setDiskExposure(Number(event.target.value))}
+            />
+          </label>
+          <label className="spacetime-range-control">
+            <span>HIGH-ORDER IMAGE GAIN <strong>{highOrderGain.toFixed(2)}×</strong></span>
+            <input
+              aria-label="Higher-order lensed disk image visibility gain"
+              type="range"
+              min="0.5"
+              max="3.5"
+              step="0.05"
+              value={highOrderGain}
+              onChange={(event) => setHighOrderGain(Number(event.target.value))}
+            />
+          </label>
+          <div className="spacetime-kerr-readouts">
+            <div><span>OUTER HORIZON r+</span><strong>{kerrOuterHorizonRadius(kerrSpin).toFixed(3)} M</strong></div>
+            <div><span>PROGRADE ISCO</span><strong>{kerrProgradeIscoRadius(kerrSpin).toFixed(3)} M</strong></div>
+          </div>
+          <div className="spacetime-preset-row" aria-label="Kerr camera presets">
+            <button onClick={() => kerrPresetRef.current?.('face-on')}>FACE-ON</button>
+            <button onClick={() => kerrPresetRef.current?.('cinematic')}>CINEMATIC</button>
+            <button onClick={() => kerrPresetRef.current?.('edge-on')}>EDGE-ON</button>
+          </div>
+          <div className="spacetime-preset-row">
+            <button onClick={saveVisualizationPreset}>SAVE PRESET</button>
+            <button onClick={restoreVisualizationPreset}>RESTORE PRESET</button>
+            <button onClick={() => {
+              setKerrSpin(0.94);
+              setViewInclination(49);
+              setDiskExposure(1.65);
+              setHighOrderGain(1.65);
+              kerrPresetRef.current?.('cinematic');
+              setPresetMessage('KERR DEFAULTS RESTORED');
+            }}>RESET KERR</button>
+          </div>
+        </aside>
       )}
 
       {phase === 'tesseract' && (
@@ -697,6 +979,107 @@ void main() {
             </button>
           </section>
         </div>
+      )}
+
+      {phase === 'tesseract' && (
+        <aside className="spacetime-geometry-panel">
+          <details>
+            <summary>4D ROTATION / CONSTRUCTION</summary>
+            <div className="spacetime-geometry-content">
+              <div className="spacetime-geometry-section-label">INDEPENDENT PLANE ROTATIONS</div>
+              {([
+                ['xy', 'XY'], ['xz', 'XZ'], ['xw', 'XW'],
+                ['yz', 'YZ'], ['yw', 'YW'], ['zw', 'ZW'],
+              ] as const).map(([plane, label]) => (
+                <label className="spacetime-plane-control" key={plane}>
+                  <span>{label} <strong>{Math.round(planeRotations[plane] * 180 / Math.PI)}°</strong></span>
+                  <input
+                    aria-label={`4D ${label} plane rotation offset`}
+                    type="range"
+                    min="-180"
+                    max="180"
+                    step="1"
+                    value={Math.round(planeRotations[plane] * 180 / Math.PI)}
+                    onChange={(event) => {
+                      const angle = Number(event.target.value) * Math.PI / 180;
+                      setPlaneRotations((current) => ({ ...current, [plane]: angle }));
+                    }}
+                  />
+                </label>
+              ))}
+              <div className="spacetime-geometry-section-label">GEOMETRY LAYERS</div>
+              <div className="spacetime-layer-grid">
+                <label><input type="checkbox" checked={geometryLayers.vertices} onChange={(event) => setGeometryLayers((current) => ({ ...current, vertices: event.target.checked }))} /> VERTICES</label>
+                <label><input type="checkbox" checked={geometryLayers.edges} onChange={(event) => setGeometryLayers((current) => ({ ...current, edges: event.target.checked }))} /> EDGES</label>
+                <label><input type="checkbox" checked={geometryLayers.cells} onChange={(event) => setGeometryLayers((current) => ({ ...current, cells: event.target.checked }))} /> 2-FACES</label>
+                <label><input type="checkbox" checked={geometryLayers.slice} onChange={(event) => setGeometryLayers((current) => ({ ...current, slice: event.target.checked }))} /> W-SLICE CUBE</label>
+                <label><input type="checkbox" checked={geometryLayers.axes} onChange={(event) => setGeometryLayers((current) => ({ ...current, axes: event.target.checked }))} /> X/Y/Z/W AXES</label>
+              </div>
+              {geometryLayers.axes && (
+                <div className="spacetime-axis-legend" aria-label="Coordinate axis colors">
+                  <span><i className="axis-x" /> X</span>
+                  <span><i className="axis-y" /> Y</span>
+                  <span><i className="axis-z" /> Z</span>
+                  <span><i className="axis-w" /> W</span>
+                </div>
+              )}
+              <div className="spacetime-preset-row spacetime-four-d-presets">
+                <button onClick={() => setPlaneRotations({ ...DEFAULT_PLANE_ROTATION_OFFSETS })}>PURE HYPERCUBE</button>
+                <button onClick={() => setPlaneRotations({ xy: 0.65, xz: 0, xw: 0.82, yz: 0, yw: 0, zw: -0.45 })}>DUAL ROTATION</button>
+                <button onClick={() => setPlaneRotations({ xy: 0, xz: -0.62, xw: 0.92, yz: 0.45, yw: -0.72, zw: 0.58 })}>SPACETIME TWIST</button>
+              </div>
+              <div className="spacetime-preset-row">
+                <button onClick={saveVisualizationPreset}>SAVE PRESET</button>
+                <button onClick={restoreVisualizationPreset}>RESTORE PRESET</button>
+              </div>
+              <button className="spacetime-geometry-reset" onClick={() => {
+                setPlaneRotations({ ...DEFAULT_PLANE_ROTATION_OFFSETS });
+                setGeometryLayers({ ...DEFAULT_TESSERACT_DISPLAY_OPTIONS });
+                setTimeSlice(0);
+                setEventTime(0);
+                eventTimeRef.current = 0;
+                setTimePlaying(true);
+                timePlayingRef.current = true;
+                setPresetMessage('4D DEFAULTS RESTORED');
+              }}>RESET 4D GEOMETRY</button>
+              {presetMessage && <div className="spacetime-preset-message" role="status">{presetMessage}</div>}
+            </div>
+          </details>
+        </aside>
+      )}
+
+      {scienceInfoOpen && (
+        <aside className="spacetime-science-panel" role="dialog" aria-label="Scientific notes and model limitations">
+          <div className="spacetime-science-heading">
+            <span>NEURALVERSE / MODEL NOTES</span>
+            <button onClick={() => setScienceInfoOpen(false)} aria-label="Close scientific notes">×</button>
+          </div>
+          {phase === 'approach' ? (
+            <>
+              <h2>KERR BLACK-HOLE LENSING</h2>
+              <p>Each screen pixel traces a backward light ray through a rotating Kerr spacetime. The ray solver uses the conserved Carter quantities and follows repeated crossings of the equatorial emission disk.</p>
+              <div className="spacetime-science-facts">
+                <div><span>SPIN</span><strong>a* = {kerrSpin.toFixed(3)}</strong></div>
+                <div><span>HORIZON</span><strong>{kerrOuterHorizonRadius(kerrSpin).toFixed(3)} M</strong></div>
+                <div><span>PROGRADE ISCO</span><strong>{kerrProgradeIscoRadius(kerrSpin).toFixed(3)} M</strong></div>
+                <div><span>OBSERVER INCLINATION</span><strong>{viewInclination}°</strong></div>
+              </div>
+              <p className="spacetime-science-caveat">The disk is driven by a reduced 2D Newtonian resistive-MHD patch model. This is not a global 3D GRMHD simulation or a full polarized relativistic radiative-transfer pipeline. DISK RADIANCE and HIGH-ORDER IMAGE GAIN change display weighting, not the underlying spacetime or photon paths.</p>
+            </>
+          ) : (
+            <>
+              <h2>FOUR-DIMENSIONAL GEOMETRY</h2>
+              <p>The tesseract has 16 vertices, 32 edges, 24 square faces and 8 cubic cells. Its coordinates are rotated in six independent planes and projected from four dimensions into the three-dimensional WebGL scene.</p>
+              <div className="spacetime-science-facts">
+                <div><span>SPATIAL COORDINATE</span><strong>W = {timeSlice.toFixed(2)}</strong></div>
+                <div><span>EVENT PARAMETER</span><strong>T = {eventTime.toFixed(2)}</strong></div>
+                <div><span>ROTATION PLANES</span><strong>6 INDEPENDENT</strong></div>
+                <div><span>W-SLICE RADIUS</span><strong>{Math.sqrt(Math.max(0, 1 - timeSlice * timeSlice)).toFixed(3)}</strong></div>
+              </div>
+              <p className="spacetime-science-caveat">W is a fourth spatial coordinate in the mathematical model; the display shows a projection and a fixed-W cross-section, not a literal fourth spatial direction. T is the visualization's event-state parameter.</p>
+            </>
+          )}
+        </aside>
       )}
 
       <footer className="spacetime-footer">

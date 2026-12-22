@@ -18,6 +18,8 @@ uniform float uYaw;
 uniform float uPitch;
 uniform float uDistance;
 uniform float uSpin;
+uniform float uDiskExposure;
+uniform float uHighOrderGain;
 uniform sampler2D uPlasmaTexture;
 uniform float uFade;
 uniform int uRayStepLimit;
@@ -87,12 +89,12 @@ vec3 skyColor(vec3 direction) {
   float broadCloud = fbm(direction * 5.0 + vec3(0.0, uTime * 0.001, 0.0));
   float dust = fbm(direction * 14.0 + vec3(2.4, 0.0, -uTime * 0.0013));
   float cloudShape = smoothstep(0.30, 0.78, broadCloud + dust * 0.24);
-  sky += vec3(0.020, 0.030, 0.052) * galacticBand * cloudShape;
+  sky += vec3(0.032, 0.048, 0.078) * galacticBand * cloudShape;
   sky += vec3(0.018, 0.009, 0.022) * smoothstep(0.5, 0.82, fbm(direction * 8.4 + 3.7));
   float stars = starLayer(direction, 250.0, 0.9902, 0.050);
   stars += starLayer(direction, 590.0, 0.9965, 0.033) * 0.68;
   stars += starLayer(direction, 1080.0, 0.9988, 0.023) * 0.40;
-  sky += vec3(0.70, 0.83, 1.0) * stars;
+  sky += vec3(1.05, 1.16, 1.34) * stars;
   sky += vec3(1.0, 0.62, 0.40) * starLayer(direction.yzx, 390.0, 0.9978, 0.028) * 0.38;
   sky += vec3(0.42, 0.65, 1.0) * starLayer(direction.zxy, 810.0, 0.9990, 0.025) * 0.34;
   return sky;
@@ -275,14 +277,26 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
     thermalContinuum * (0.26 + 0.12 * clump),
     thermalWeight
   );
-  float emissivity = transfer * 34.0;
+
+  // A narrow, hotter inner-rim contribution restores the luminous structure
+  // expected near the prograde ISCO without painting a screen-space ring.
+  float innerRim = exp(-pow((safeR - isco) / 1.15, 2.0));
+  float turbulentFlash = 0.5 + 0.5 * sin(phi * 17.0 - localTime * 2.2 + logRadius * 9.0);
+  vec3 rimSpectrum = vec3(1.0, 0.40, 0.13)
+    * innerRim * (0.10 + 0.16 * filament + 0.10 * turbulentFlash);
+  localSpectrum += rimSpectrum * 0.095;
+
+  float emissivity = transfer * 52.0;
   float relativisticBoost = pow(redshift, 4.0);
   float orbitalShearContrast = 0.72 + 0.55 * clump + 0.30 * filament;
   float finiteDiskEdge = smoothstep(isco, isco + 0.22, safeR)
     * (1.0 - smoothstep(OUTER_DISK - 2.0, OUTER_DISK, safeR));
-  float highOrderTransmission = exp(-0.035 * max(0.0, crossingOrder - 1.0));
+  float highOrderTransmission = exp(-0.045 * max(0.0, crossingOrder - 1.0));
+  float highOrderWeight = smoothstep(1.0, 3.0, crossingOrder);
+  float highOrderVisibility = mix(1.0, uHighOrderGain, highOrderWeight);
   return localSpectrum * emissivity * relativisticBoost
-    * orbitalShearContrast * finiteDiskEdge * highOrderTransmission;
+    * orbitalShearContrast * finiteDiskEdge * highOrderTransmission
+    * highOrderVisibility * uDiskExposure;
 }
 
 vec3 cameraRay(vec2 ndc, float aspect, float yaw, float pitch) {
