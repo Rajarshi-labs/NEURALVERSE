@@ -18,6 +18,7 @@ uniform float uYaw;
 uniform float uPitch;
 uniform float uDistance;
 uniform float uSpin;
+uniform sampler2D uPlasmaTexture;
 uniform float uFade;
 uniform int uRayStepLimit;
 
@@ -201,6 +202,15 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
   float orbitalRate = omega;
   float localTime = uTime * orbitalRate * 5.0;
   float shearAngle = phi - localTime;
+  vec2 plasmaUv = vec2(
+    clamp(logRadius / log(OUTER_DISK / isco), 0.0, 1.0),
+    fract(phi / (2.0 * PI))
+  );
+  vec4 mhdState = texture(uPlasmaTexture, plasmaUv);
+  float mhdDensity = mix(0.42, 1.58, mhdState.r);
+  float mhdTemperature = mix(0.72, 1.30, mhdState.g);
+  float mhdMagnetic = mix(0.55, 1.45, mhdState.b);
+  float mhdCurrent = mix(0.65, 1.55, mhdState.a);
   float broad = fbm(vec3(logRadius * 5.0, phi * 4.0 - uTime * 0.04, uTime * 0.013));
   float fine = fbm(vec3(
     logRadius * 18.0 + 2.1,
@@ -212,8 +222,16 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
     shearAngle * 43.0,
     -uTime * 0.11
   ));
-  float filament = 1.0 - smoothstep(0.018, 0.16, abs(fine - (0.18 + broad * 0.58)));
-  float clump = smoothstep(0.22, 0.76, broad * 0.48 + fine * 0.38 + micro * 0.14);
+  float filament = max(
+    1.0 - smoothstep(0.018, 0.16, abs(fine - (0.18 + broad * 0.58))),
+    mhdState.a * 0.82
+  );
+  float clump = clamp(
+    smoothstep(0.22, 0.76, broad * 0.48 + fine * 0.38 + micro * 0.14)
+      * 0.62 + mhdState.r * 0.38,
+    0.0,
+    1.0
+  );
   float magneticLoop = 0.68 + 0.62 * abs(
     sin(phi * 2.7 + logRadius * 8.0 - localTime * 1.4)
       * cos(phi * 1.9 - logRadius * 5.0 + localTime)
@@ -222,13 +240,18 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
   float radialDensity = pow(isco / safeR, 1.18)
     * exp(-max(0.0, safeR - isco) / 58.0)
     * smoothstep(isco - 0.025, isco + 0.42, safeR);
-  float density = radialDensity * (0.58 + 0.82 * clump) * (0.88 + 0.22 * micro);
+  float density = radialDensity * mhdDensity
+    * (0.58 + 0.82 * clump) * (0.88 + 0.22 * micro);
   float electronTemperature = 8.0 * pow(isco / safeR, 0.72)
-    * (0.83 + 0.25 * filament + 0.12 * micro);
+    * (0.83 + 0.25 * filament + 0.12 * micro) * mhdTemperature;
   float plasmaBeta = 8.0;
   float magneticField = sqrt(max(density * electronTemperature / plasmaBeta, 1e-6))
-    * magneticLoop;
-  float pitchSine = clamp(0.34 + 0.45 * filament + 0.14 * clump, 0.08, 0.98);
+    * magneticLoop * mhdMagnetic;
+  float pitchSine = clamp(
+    0.34 + 0.45 * filament + 0.14 * clump + 0.08 * (mhdCurrent - 1.0),
+    0.08,
+    0.98
+  );
 
   // Thermal synchrotron-inspired spectral emissivity and an approximate
   // absorption/source-function blend for a finite-thickness disk atmosphere.
