@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a reproducible problem in the NEURALVERSE experience.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check existing issues before submitting. Do not include passwords, tokens, private information, or security exploit details.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem
+      description: Describe what happened and what you expected.
+      placeholder: A clear description of the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that reproduces the issue.
+      placeholder: |
+        1. Open the experience.
+        2. Select a rendering preset.
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Edge
+        - Firefox
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      description: Include the model and VRAM when known.
+      placeholder: e.g. RTX 3050 Laptop GPU, 4 GB
+  - type: input
+    id: resolution
+    attributes:
+      label: Display resolution
+      placeholder: e.g. 1920 × 1080
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Rendering preset
+      options:
+        - BALANCED KERR
+        - MAXIMUM 4K · KERR
+        - Not applicable / unknown
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors or additional context
+      description: Remove personal information and secrets before sharing.
