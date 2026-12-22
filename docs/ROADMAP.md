@@ -10,8 +10,11 @@ This roadmap separates capabilities already present in the repository from work 
 - [x] Repeated equatorial crossings for a finite set of higher-order lensed disk images.
 - [x] Reduced periodic 2D resistive-MHD disk-patch model coupled to the shader's emission model.
 - [x] Camera orbit, approach/retreat, fullscreen, and rendering presets.
-- [x] Tesseract topology: 16 vertices, 32 edges, and 8 cubic cells.
-- [x] Six 4D coordinate-plane rotations, perspective projection, W cross-section, and separate T timeline.
+- [x] Live Kerr spin and inclination controls, computed horizon/ISCO readouts, disk-radiance adjustment, and face-on/cinematic/edge-on camera presets.
+- [x] Higher-contrast ray-traced disk emission with a time-varying inner-rim contribution and restrained cinematic bloom.
+- [x] Tesseract topology: 16 vertices, 32 edges, 24 square 2-faces, and 8 cubic cells.
+- [x] Six independently adjustable 4D coordinate-plane rotations, perspective projection, fixed-W projected cube, hypersphere cross-section, and separate T timeline.
+- [x] Visibility controls for vertices, edges, 2-faces, and the W-slice geometry, with pure, dual-rotation, and spacetime-twist presets.
 - [x] Unit tests for numerical helpers, plasma evolution, render sizing, camera smoothing, and tesseract geometry.
 - [x] GitHub Actions checks for shader validation, TypeScript, unit tests, and a production build.
 
@@ -29,6 +32,6 @@ This roadmap separates capabilities already present in the repository from work 
 
 - [ ] Explore a global 3D GRMHD accretion-flow pipeline coupled to relativistic radiative transfer.
 - [ ] Investigate polarized radiative transfer and Faraday effects.
-- [ ] Add configurable observer inclination and black-hole spin controls, with numerical validation.
-- [ ] Explore additional 4D slicing and projection methods.
+- [ ] Independently compare the configurable observer inclination and black-hole spin image outputs with reference renderers.
+- [ ] Explore additional 4D slicing and projection methods beyond the current fixed-W view.
 - [ ] Evaluate WebGPU only after a measured WebGL 2 baseline and a shader-parity plan.
