@@ -195,9 +195,9 @@ vec3 kerrDiskEmission(float r, float phi, float lambda, float spin, float crossi
   float redshift = 1.0 / max(ut * (1.0 - omega * lambda), 0.025);
   redshift = clamp(redshift, 0.035, 3.0);
 
-  // A semi-analytic magnetized accretion flow: density, electron temperature,
-  // toroidal/poloidal magnetic loops, differential shear and optical depth.
-  // This is a time-evolving emission model, not a GRMHD fluid solution.
+  // A reduced 2D resistive-MHD shearing-box texture supplies evolving
+  // density, temperature, magnetic strength and current. Analytic radial
+  // profiles tie that local fluid patch to the global Kerr disk geometry.
   float logRadius = log(safeR / isco);
   float orbitalRate = omega;
   float localTime = uTime * orbitalRate * 5.0;
